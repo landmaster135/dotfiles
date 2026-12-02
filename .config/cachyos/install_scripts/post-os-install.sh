@@ -72,6 +72,7 @@ sudo pacman -S --noconfirm --needed base-devel
 # Install Docker
 sudo pacman -S --noconfirm --needed docker
 sudo pacman -S --noconfirm --needed docker-compose
+sudo pacman -S --noconfirm --needed docker-buildx
 sudo systemctl start docker
 sudo systemctl enable docker
 
