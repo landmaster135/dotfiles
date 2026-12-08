@@ -1,0 +1,11 @@
+{
+  "runtimes": {
+    "nvidia": {
+      "args": [],
+      "path": "nvidia-container-runtime"
+    },
+    "kata": {
+      "runtimeType": "io.containerd.kata.v2"
+    }
+  }
+}
