@@ -72,6 +72,9 @@ source /usr/share/nvm/init-nvm.sh
 # Go
 export PATH=$PATH:$(go env GOPATH)/bin
 
+# Rust
+. "${HOME}/.cargo/env"
+
 # Goose
 export PATH=$PATH:${HOME}/.local/bin
 
