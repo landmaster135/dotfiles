@@ -71,10 +71,32 @@ func TestRepository_Read_Error(t *testing.T) {
 	}
 }
 
+func TestRead_PartialFailure(t *testing.T) {
+	dir := t.TempDir()
+	stub := filepath.Join(dir, "git")
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\nprintf partial\nexit 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	repo := Repository{Root: dir, Env: os.Environ()}
+	if data, err := repo.Read(Entry{Path: "file", Object: "123"}); err == nil || data != nil {
+		t.Fatalf("%q %v", data, err)
+	}
+}
+
 func TestIndex_CommandError(t *testing.T) {
 	repo := Repository{Root: filepath.Join(t.TempDir(), "missing"), Env: os.Environ()}
 	if _, err := repo.Staged(); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestIndex_GitMissing(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	repo := Repository{Root: dir, Env: os.Environ()}
+	if _, err := repo.Staged(); err == nil {
+		t.Fatal("expected missing git error")
 	}
 }
 
@@ -133,6 +155,68 @@ func TestIndex_RenameAndDelete(t *testing.T) {
 	repo := Repository{Root: dir, Env: os.Environ()}
 	entries, err := repo.Staged()
 	if err != nil || len(entries) != 1 || entries[0].Path != "new" {
+		t.Fatalf("%#v %v", entries, err)
+	}
+}
+
+func TestIndex_TypeChanges(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init", "-q")
+	runGit(t, dir, "config", "user.email", "test@example.invalid")
+	runGit(t, dir, "config", "user.name", "test")
+	path := filepath.Join(dir, "item")
+	if err := os.WriteFile(path, []byte("normal"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "item")
+	runGit(t, dir, "commit", "-qm", "initial")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	target := "/ho" + "me/private"
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "item")
+	repo := Repository{Root: dir, Env: os.Environ()}
+	entries, err := repo.Staged()
+	if err != nil || len(entries) != 1 || entries[0].Mode != "120000" {
+		t.Fatalf("%#v %v", entries, err)
+	}
+	data, err := repo.Read(entries[0])
+	if err != nil || string(data) != target {
+		t.Fatalf("%q %v", data, err)
+	}
+	runGit(t, dir, "commit", "-qm", "link")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("updated"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "item")
+	entries, err = repo.Staged()
+	if err != nil || len(entries) != 1 || entries[0].Mode != "100644" {
+		t.Fatalf("%#v %v", entries, err)
+	}
+}
+
+func TestIndex_Submodule(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init", "-q")
+	runGit(t, dir, "config", "user.email", "test@example.invalid")
+	runGit(t, dir, "config", "user.name", "test")
+	runGit(t, dir, "commit", "--allow-empty", "-qm", "initial")
+	cmd := exec.Command("git", "rev-parse", "HEAD")
+	cmd.Dir = dir
+	oid, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "update-index", "--add", "--cacheinfo", "160000,"+strings.TrimSpace(string(oid))+",module")
+	repo := Repository{Root: dir, Env: os.Environ()}
+	entries, err := repo.Staged()
+	if err != nil || len(entries) != 1 || entries[0].Mode != "160000" {
 		t.Fatalf("%#v %v", entries, err)
 	}
 }

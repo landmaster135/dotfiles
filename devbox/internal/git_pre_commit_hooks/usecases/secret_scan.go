@@ -92,7 +92,7 @@ func scanSecrets(content string) []Finding {
 					break
 				}
 			}
-			if reason == "" && entropy(value) >= entropyThreshold {
+			if reason == "" && isHighEntropy(entropy(value)) {
 				reason = "high entropy"
 			}
 			if reason != "" {
@@ -102,6 +102,8 @@ func scanSecrets(content string) []Finding {
 	}
 	return findings
 }
+
+func isHighEntropy(value float64) bool { return value >= entropyThreshold }
 
 func overlaps(span []int, ranges [][2]int) bool {
 	for _, r := range ranges {

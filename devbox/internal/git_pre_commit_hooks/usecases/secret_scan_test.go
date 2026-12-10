@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -15,11 +16,124 @@ func TestScanSecrets_Normal(t *testing.T) {
 	for _, input := range []string{
 		"const key = '" + value + "';", "api_key: " + value,
 		"// test dummy " + value, "{\"mcpServers\":{\"env\":\"" + value + "\"}}",
+		"'test" + value + "'", "'dummy" + value + "'",
 	} {
 		f := scanSecrets(input)
-		if len(f) != 1 || f[0].Value != value {
+		if len(f) != 1 || !strings.HasSuffix(f[0].Value, value) {
 			t.Errorf("unexpected findings: %#v", f)
 		}
+	}
+}
+
+func TestScanSecrets_Formats(t *testing.T) {
+	value := randomValue()
+	for _, tc := range []struct{ name, input string }{
+		{"vite.config.ts", "import { defineConfig } from 'vite'; export default defineConfig({ key: '" + value + "' });"},
+		{"vitest.config.ts", "export default { test: { token: '" + value + "' } };"},
+		{"main.go", "package main\nvar key = \"" + value + "\""},
+		{"mcp.json", "{\"mcpServers\":{\"x\":{\"env\":{\"K\":\"" + value + "\"}}}}"},
+		{"other.json", "{\"key\":\"" + value + "\"}"},
+		{"file.yaml", "key: \"" + value + "\""},
+		{".env", "KEY = \"" + value + "\""},
+		{"test.txt", "// test dummy \"" + value + "\""},
+		{"no-extension", value},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := scanSecrets(tc.input)
+			if len(got) != 1 || got[0].Value != value {
+				t.Fatalf("%#v", got)
+			}
+		})
+	}
+}
+
+func TestScanSecrets_Multiple(t *testing.T) {
+	a := randomValue()
+	b := "sk-" + strings.Repeat("A", 48)
+	got := scanSecrets("first: '" + a + "' second: '" + b + "'\nthird: '" + a + "'")
+	if len(got) != 3 || got[0].Value != a || got[1].Value != b || got[1].Reason != "known secret pattern" || got[2].Line != 2 {
+		t.Fatalf("%#v", got)
+	}
+	for _, tc := range []struct {
+		value float64
+		want  bool
+	}{{math.Nextafter(entropyThreshold, math.Inf(-1)), false}, {entropyThreshold, true}, {math.Nextafter(entropyThreshold, math.Inf(1)), true}} {
+		if isHighEntropy(tc.value) != tc.want {
+			t.Fatalf("threshold %v", tc.value)
+		}
+	}
+	known := "ghp_" + randomValue() + "AbCdEf1234"
+	if got := scanSecrets(known); len(got) != 1 || got[0].Reason != "known secret pattern" {
+		t.Fatalf("duplicate: %#v", got)
+	}
+}
+
+func TestScanSecrets_ThresholdAndAlphabet(t *testing.T) {
+	alphabet := "abcdefghij" + "klmnopqrst"
+	for _, tc := range []struct {
+		counts []int
+		want   int
+	}{
+		{[]int{24, 6, 8, 24, 17, 7, 9, 7, 23, 13, 3, 18, 6, 10, 4, 16, 4, 10, 17, 15}, 0},
+		{[]int{13, 8, 7, 22, 19, 14, 13, 13, 19, 16, 21, 22, 1, 22, 14, 1, 7, 9, 13, 5}, 1},
+	} {
+		var b strings.Builder
+		for i, n := range tc.counts {
+			b.WriteString(strings.Repeat(string(alphabet[i]), n))
+		}
+		if value := b.String(); len(scanSecrets(value)) != tc.want || math.Abs(entropy(value)-entropyThreshold) > 0.00001 {
+			t.Fatalf("entropy %v", entropy(value))
+		}
+	}
+	for _, c := range []string{"_", "-", "+", "/", "="} {
+		value := randomValue() + c
+		if got := scanSecrets(value); len(got) != 1 || got[0].Value != value {
+			t.Fatalf("%q: %#v", c, got)
+		}
+	}
+}
+
+func TestScanSecrets_Fixtures(t *testing.T) {
+	fixtures := []struct {
+		name, input string
+		count       int
+		reason      string
+	}{
+		{"url", "https://example.com/path?q=value", 0, ""},
+		{"long url", "https://example.com/" + randomValue(), 1, "high entropy"},
+		{"identifier", "shortIdentifier", 0, ""},
+		{"uuid", "12345678-1234-1234-1234-123456789abc", 0, ""},
+		{"hash", "a1b2c3d4" + "e5f6a7b8" + "c9d0e1f2" + "a3b4c5d6", 0, ""},
+		{"lock", "name: version-1.2.3\nintegrity: " + randomValue(), 1, "high entropy"},
+		{"lock file", "packages:\n  example@1.2.3:\n    resolution:\n      integrity: sha512-" + randomValue() + randomValue() + "\n", 1, "high entropy"},
+		{"japanese", "これは通常の文章です。", 0, ""},
+		{"english", "this is ordinary text.", 0, ""},
+		{"source", "func main() { println(\"hello\") }", 0, ""},
+	}
+	for _, tc := range fixtures {
+		t.Run(tc.name, func(t *testing.T) {
+			got := scanSecrets(tc.input)
+			if len(got) != tc.count {
+				t.Fatalf("got %#v", got)
+			}
+			if tc.count > 0 && got[0].Reason != tc.reason {
+				t.Fatal(got[0].Reason)
+			}
+		})
+	}
+}
+
+func TestScanSecrets_PrefixContext(t *testing.T) {
+	value := randomValue()
+	for _, input := range []string{"import \"github.com/" + "landmaster135/devbox/internal/" + "git_pre_commit_hooks/config\"", "path = \"./" + value + "\""} {
+		if got := scanSecrets(input); len(got) != 0 {
+			t.Fatalf("%#v", got)
+		}
+	}
+	root := "/ho" + "me/"
+	line := "\"./prefix" + root + "private\""
+	if len(scanSecrets(line)) != 0 || len(scanHomePaths(line)) != 1 {
+		t.Fatal("home path skipped")
 	}
 }
 
@@ -54,7 +168,7 @@ func TestScanSecrets_Boundaries(t *testing.T) {
 
 func TestScanSecrets_Prefixes(t *testing.T) {
 	value := randomValue()
-	for _, prefix := range excludedPrefixes {
+	for _, prefix := range []string{"github.com/", "./", "../", "std::", "crate::", "self::", "super::"} {
 		line := "import \"" + prefix + value + "\"; const key = '" + value + "'"
 		got := scanSecrets(line)
 		if len(got) != 1 || got[0].Value != value {

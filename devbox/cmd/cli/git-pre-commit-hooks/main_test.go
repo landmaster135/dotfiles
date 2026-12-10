@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -59,7 +60,346 @@ func TestProcess_Helper(t *testing.T) {
 	if os.Getenv("HOOK_TEST_HELPER") != "yes" {
 		return
 	}
-	os.Exit(run(nil))
+	os.Exit(run(strings.Fields(os.Getenv("HOOK_TEST_ARGS"))))
+}
+
+func buildCLI(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "hook")
+	cmd := exec.Command("go", "build", "-o", path, ".")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build: %v %s", err, out)
+	}
+	return path
+}
+
+func TestCLI_GitErrors(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	runGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+	runGit("init", "-q")
+	secret := "4Th6Gio8" + "l2fn7F4G" + "bBw7myH2eF"
+	secretLine := "credential: '" + secret + "'"
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte(secretLine), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "z.txt"), []byte("text"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runGit("add", "--all")
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shimDir := t.TempDir()
+	// Pass the first blob through and simulate a failure for the second.
+	marker := filepath.Join(shimDir, "seen")
+	script := "#!/bin/sh\nif [ \"$1\" = cat-file ]; then\n  if [ -f \"" + marker + "\" ]; then printf partial; exit 1; fi\n  : > \"" + marker + "\"\nfi\nexec \"" + gitPath + "\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(shimDir, "git"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(binary)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "PATH="+shimDir)
+	var out, errOut bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errOut
+	err = cmd.Run()
+	exit, ok := err.(*exec.ExitError)
+	if !ok || exit.ExitCode() != 1 || !strings.Contains(out.String(), "findings: 1, errors: 1") || !strings.Contains(errOut.String(), "ERROR") || strings.Contains(out.String(), "COMMIT ALLOWED") || strings.Contains(out.String(), secret) || strings.Contains(errOut.String(), secret) || strings.Contains(out.String(), secretLine) || strings.Contains(errOut.String(), secretLine) {
+		t.Fatalf("%v %q %q", err, out.String(), errOut.String())
+	}
+	script = "#!/bin/sh\nif [ \"$1\" = ls-files ]; then exit 1; fi\nexec \"" + gitPath + "\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(shimDir, "git"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cmd = exec.Command(binary)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "PATH="+shimDir)
+	out.Reset()
+	errOut.Reset()
+	cmd.Stdout = &out
+	cmd.Stderr = &errOut
+	err = cmd.Run()
+	exit, ok = err.(*exec.ExitError)
+	if !ok || exit.ExitCode() != 1 || out.Len() != 0 || !strings.Contains(errOut.String(), "Index error") {
+		t.Fatalf("%v %q %q", err, out.String(), errOut.String())
+	}
+	missing := t.TempDir()
+	cmd = exec.Command(binary)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "PATH="+missing)
+	out.Reset()
+	errOut.Reset()
+	cmd.Stdout = &out
+	cmd.Stderr = &errOut
+	err = cmd.Run()
+	exit, ok = err.(*exec.ExitError)
+	if !ok || exit.ExitCode() != 1 || out.Len() != 0 || !strings.Contains(errOut.String(), "resolve Git") {
+		t.Fatalf("%v %q %q", err, out.String(), errOut.String())
+	}
+}
+
+func TestCLI_LongHomePath(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	cmd := exec.Command("git", "init", "-q", dir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	path := "/ho" + "me/private"
+	content := "first line\n" + strings.Repeat("x", 70000) + path
+	if err := os.WriteFile(filepath.Join(dir, "long.txt"), []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cmd = exec.Command("git", "add", "long.txt")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	cmd = exec.Command(binary)
+	cmd.Dir = dir
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	exit, ok := err.(*exec.ExitError)
+	if !ok || exit.ExitCode() != 1 || !strings.Contains(stdout.String(), "\"long.txt\":2:70001: forbidden home path: "+path) || !strings.Contains(stdout.String(), "COMMIT BLOCKED") || stderr.Len() != 0 {
+		t.Fatalf("%v %q %q", err, stdout.String(), stderr.String())
+	}
+}
+
+func TestCLI_LinkAndModule(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	runGit := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+		return string(out)
+	}
+	runGit("init", "-q")
+	runGit("config", "user.email", "test@example.invalid")
+	runGit("config", "user.name", "test")
+	runGit("commit", "--allow-empty", "-qm", "initial")
+	target := "/ho" + "me/private"
+	if err := os.Symlink(target, filepath.Join(dir, "image.png")); err != nil {
+		t.Fatal(err)
+	}
+	runGit("add", "image.png")
+	oid := strings.TrimSpace(runGit("rev-parse", "HEAD"))
+	runGit("update-index", "--add", "--cacheinfo", "160000,"+oid+",module")
+	cmd := exec.Command(binary)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	exit, ok := err.(*exec.ExitError)
+	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), target) || !strings.Contains(string(out), "module\": submodule") || !strings.Contains(string(out), "COMMIT BLOCKED") {
+		t.Fatalf("%v %s", err, out)
+	}
+}
+
+func TestCLI_IndexCases(t *testing.T) {
+	binary := buildCLI(t)
+	secret := "4Th6Gio8" + "l2fn7F4G" + "bBw7myH2eF"
+	t.Run("modified special path", func(t *testing.T) {
+		dir := t.TempDir()
+		git := func(args ...string) {
+			t.Helper()
+			cmd := exec.Command("git", args...)
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v %s", err, out)
+			}
+		}
+		git("init", "-q")
+		git("config", "user.email", "test@example.invalid")
+		git("config", "user.name", "test")
+		name := "space\tline\n日本語.txt"
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("safe"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		git("add", "--", name)
+		git("commit", "-qm", "initial")
+		if err := os.WriteFile(path, []byte(secret), 0600); err != nil {
+			t.Fatal(err)
+		}
+		git("add", "--", name)
+		cmd := exec.Command(binary)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), strconv.Quote(name)) || !strings.Contains(string(out), "COMMIT BLOCKED") {
+			t.Fatalf("%v %s", err, out)
+		}
+	})
+	t.Run("conflict", func(t *testing.T) {
+		dir := t.TempDir()
+		cmd := exec.Command("git", "init", "-q", dir)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+		cmd = exec.Command("git", "hash-object", "-w", "--stdin")
+		cmd.Dir = dir
+		cmd.Stdin = strings.NewReader("conflict")
+		oid, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd = exec.Command("git", "update-index", "--index-info")
+		cmd.Dir = dir
+		cmd.Stdin = strings.NewReader("100644 " + strings.TrimSpace(string(oid)) + " 1\tconflict.txt\n")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+		cmd = exec.Command(binary)
+		cmd.Dir = dir
+		var out, errOut bytes.Buffer
+		cmd.Stdout = &out
+		cmd.Stderr = &errOut
+		err = cmd.Run()
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() != 1 || out.Len() != 0 || !strings.Contains(errOut.String(), "unresolved index conflicts") {
+			t.Fatalf("%v %q %q", err, out.String(), errOut.String())
+		}
+	})
+	t.Run("alternate index in subdirectory", func(t *testing.T) {
+		parent := t.TempDir()
+		dir := filepath.Join(parent, "repo")
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("git", "init", "-q", dir)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+		sub := filepath.Join(dir, "sub")
+		if err := os.Mkdir(sub, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte(secret), 0600); err != nil {
+			t.Fatal(err)
+		}
+		env := append(os.Environ(), "GIT_INDEX_FILE=../alternate-index")
+		cmd = exec.Command("git", "add", "--", "../file.txt")
+		cmd.Dir = sub
+		cmd.Env = env
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+		cmd = exec.Command(binary)
+		cmd.Dir = sub
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), "file.txt") || !strings.Contains(string(out), "COMMIT BLOCKED") {
+			t.Fatalf("%v %s", err, out)
+		}
+	})
+}
+
+func TestProcess_Outputs(t *testing.T) {
+	secret := "4Th6Gio8" + "l2fn7F4G" + "bBw7myH2eF"
+	root := "/ho" + "me/"
+	for _, tc := range []struct {
+		name, file, content, args string
+		code                      int
+		stdout, stderr            string
+	}{
+		{"empty", "", "", "", 0, "COMMIT ALLOWED", ""},
+		{"binary", "image.png", "abc", "", 0, "skipped: 1", ""},
+		{"nul", "data.unknown", "ab\x00cd", "", 0, "binary content or non-UTF-8", ""},
+		{"bad utf8", "data.unknown", "\xff", "", 0, "binary content or non-UTF-8", ""},
+		{"utf16", "data.unknown", "\xff\xfeA\x00", "", 0, "binary content or non-UTF-8", ""},
+		{"normal file", "file.txt", "harmless content", "", 0, "Checked: 1", ""},
+		{"secret", "file.ts", "\nkey: '" + secret + "'", "-verbose", 1, "\":2:7: high entropy", ""},
+		{"secret normal", "file.ts", "\nkey: '" + secret + "'", "", 1, "\":2:7: high entropy", ""},
+		{"path", "file.txt", "\n" + root + "private", "", 1, root + "private", ""},
+		{"help", "", "", "-help", 0, "", "Usage of"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			cmd := exec.Command("git", "init", "-q", dir)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v %s", err, out)
+			}
+			if tc.file != "" {
+				if err := os.WriteFile(filepath.Join(dir, tc.file), []byte(tc.content), 0600); err != nil {
+					t.Fatal(err)
+				}
+				cmd = exec.Command("git", "add", "--", tc.file)
+				cmd.Dir = dir
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%v %s", err, out)
+				}
+			}
+			cmd = exec.Command(os.Args[0], "-test.run=^TestProcess_Helper$")
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "HOOK_TEST_HELPER=yes", "HOOK_TEST_ARGS="+tc.args)
+			var stdout, stderr bytes.Buffer
+			cmd.Stdout = &stdout
+			cmd.Stderr = &stderr
+			err := cmd.Run()
+			code := 0
+			if err != nil {
+				if exit, ok := err.(*exec.ExitError); ok {
+					code = exit.ExitCode()
+				} else {
+					t.Fatal(err)
+				}
+			}
+			if code != tc.code || !strings.Contains(stdout.String(), tc.stdout) || !strings.Contains(stderr.String(), tc.stderr) {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+			}
+			if tc.stderr == "" && stderr.Len() != 0 || tc.stdout == "" && stdout.Len() != 0 {
+				t.Fatalf("unexpected output %q %q", stdout.String(), stderr.String())
+			}
+			if strings.Contains(stdout.String(), secret) || strings.Contains(stderr.String(), secret) {
+				t.Fatal("secret leaked")
+			}
+			if tc.content != "" && (strings.Contains(stdout.String(), tc.content) || strings.Contains(stderr.String(), tc.content)) {
+				t.Fatal("source content leaked")
+			}
+			if tc.name == "path" && !strings.Contains(stdout.String(), "\":2:1:") {
+				t.Fatal(stdout.String())
+			}
+			if tc.name == "secret" || tc.name == "secret normal" {
+				line := strings.TrimPrefix(tc.content, "\n")
+				if strings.Contains(stdout.String(), line) || strings.Contains(stderr.String(), line) || !strings.Contains(stdout.String(), secret[:3]+strings.Repeat("*", len(secret)-3)) {
+					t.Fatal("incorrect masking or leaked line")
+				}
+			}
+			if tc.name == "nul" || tc.name == "bad utf8" || tc.name == "utf16" {
+				if !strings.Contains(stdout.String(), "Checked: 0, skipped: 1, findings: 0, errors: 0") {
+					t.Fatal(stdout.String())
+				}
+			}
+		})
+	}
+	t.Run("error", func(t *testing.T) {
+		dir := t.TempDir()
+		cmd := exec.Command(os.Args[0], "-test.run=^TestProcess_Helper$")
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "HOOK_TEST_HELPER=yes", "GIT_CEILING_DIRECTORIES="+filepath.Dir(dir))
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		err := cmd.Run()
+		if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "resolve Git") {
+			t.Fatalf("%v %q %q", err, stdout.String(), stderr.String())
+		}
+	})
 }
 
 func TestProcess_StagedContent(t *testing.T) {
@@ -102,7 +442,52 @@ func TestProcess_StagedContent(t *testing.T) {
 	}
 }
 
+func TestProcess_Formats(t *testing.T) {
+	dir := t.TempDir()
+	cmd := exec.Command("git", "init", "-q", dir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s %v", out, err)
+	}
+	value := "4Th6Gio8" + "l2fn7F4G" + "bBw7myH2eF"
+	files := map[string]string{
+		"vite.config.ts":   "export default {key: '" + value + "'}",
+		"vitest.config.ts": "export default {test: {key: '" + value + "'}}",
+		"main.go":          "package main\nvar key = \"" + value + "\"",
+		"mcp.json":         "{\"mcpServers\":{\"x\":{\"env\":{\"K\":\"" + value + "\"}}}}",
+		"other.json":       "{\"key\":\"" + value + "\"}",
+		"config.yaml":      "key: '" + value + "'",
+		".env":             "KEY = '" + value + "'",
+		"plain":            value,
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd = exec.Command("git", "add", "--all")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s %v", out, err)
+	}
+	cmd = exec.Command(os.Args[0], "-test.run=^TestProcess_Helper$")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "HOOK_TEST_HELPER=yes")
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatal("expected blocked commit")
+	}
+	for name := range files {
+		if !strings.Contains(string(out), "\""+name+"\":") {
+			t.Errorf("missing %q", name)
+		}
+	}
+	if !strings.Contains(string(out), "findings: 8") || strings.Contains(string(out), value) {
+		t.Fatalf("unexpected output: %s", out)
+	}
+}
+
 func TestProcess_Self(t *testing.T) {
+	binary := buildCLI(t)
 	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -142,9 +527,8 @@ func TestProcess_Self(t *testing.T) {
 			t.Fatalf("%v: %s", err, out)
 		}
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestProcess_Helper$")
+	cmd := exec.Command(binary)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "HOOK_TEST_HELPER=yes")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("self scan: %v\n%s", err, out)
 	}

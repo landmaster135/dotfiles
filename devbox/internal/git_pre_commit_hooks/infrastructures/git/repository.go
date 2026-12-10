@@ -57,7 +57,7 @@ func (r *Repository) Staged() ([]Entry, error) {
 	if len(conflicts) != 0 {
 		return nil, fmt.Errorf("unresolved index conflicts")
 	}
-	names, err := r.run("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR", "--no-renames", "--")
+	names, err := r.run("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT", "--no-renames", "--")
 	if err != nil {
 		return nil, err
 	}

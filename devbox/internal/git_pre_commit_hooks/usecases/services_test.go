@@ -64,3 +64,15 @@ func TestService_Run_Symlink(t *testing.T) {
 		t.Fatal(out.String())
 	}
 }
+
+func TestService_Run_MultipleErrors(t *testing.T) {
+	idx := fakeIndex{entries: []git.Entry{{Path: "missing1"}, {Path: "ok"}, {Path: "missing2"}}, contents: map[string][]byte{"ok": []byte(randomValue())}}
+	var out, errOut bytes.Buffer
+	service := Service{Index: idx, Out: &out, Err: &errOut, Verbose: true}
+	if service.Run() != 1 || !strings.Contains(out.String(), "Checked: 1, skipped: 0, findings: 1, errors: 2") || strings.Count(errOut.String(), "read failed") != 2 || strings.Contains(out.String(), "COMMIT ALLOWED") {
+		t.Fatal(out.String(), errOut.String())
+	}
+	if strings.Contains(out.String(), randomValue()) || strings.Contains(errOut.String(), randomValue()) {
+		t.Fatal("secret leaked")
+	}
+}
