@@ -535,6 +535,8 @@ func TestCLI_UnsupportedConfig(t *testing.T) {
 		{".env.example", "KEY=prefix\"unfinished\n", "unexpected quote"},
 		{"compose.yaml", "services:\n  app:\n    image: >-\n      repo@sha256:" + hex + "\n", "unsupported Compose image"},
 		{"compose.yaml", "services:\n  app:\n    image: \"repo@sha256:\\x30" + hex[1:] + "\"\n", "unsupported Compose image"},
+		{"compose.yaml", "services: {app: {'image': \"repo\\x41\"}}\n", "unsupported Compose image"},
+		{"Dockerfile", "FROM \\\n  repo:latest\n", "unsupported multiline Docker FROM"},
 		{"compose.yaml", "x: &base {image: \"repo\\x41\"}\nservices: {app: *base}\n", "unsupported Compose service"},
 		{"compose.yaml", "x: &base {image: 'repo@sha256:" + hex + "'}\nservices: {app: {<<: *base}}\n", "unsupported Compose service"},
 		{"compose.yaml", "services:\n  app:\n    image: >-\n", "unsupported Compose image"},

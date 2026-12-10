@@ -16,6 +16,7 @@ func TestImageDigestRanges(t *testing.T) {
 	}{
 		{"compose.yaml", "services:\n  app:\n    image: 'repo/name@sha256:" + hex + "'\n", 1},
 		{"docker-compose.prod.yml", "services:\n  app: {image: 'repo@sha256:" + hex + "'}\n", 1},
+		{"compose.yaml", "services: {app: {'image': 'repo@sha256:" + hex + "'}}\n", 1},
 		{"Dockerfile", "FROM --platform=linux/amd64 repo/name@sha256:" + hex + " AS build\n", 1},
 		{"Containerfile", "from repo@sha256:" + hex + "\n", 1},
 		{"compose.yml", "services:\n  app:\n    environment:\n      image: 'repo@sha256:" + hex + "'\n", 0},
@@ -101,6 +102,8 @@ func TestImageDigest_UnsupportedComposeImage(t *testing.T) {
 		"services:\n  app:\n    image: >-\n      repo@sha256:" + hex + "\n",
 		"services:\n  app:\n    image: \"repo@sha256:\\x30" + hex[1:] + "\"\n",
 		"services:\n  app:\n    image: \"repo\\x41\"\n",
+		"services: {app: {'image': \"repo\\x41\"}}\n",
+		"services: &all\n  app:\n    image: >-\n      repo\n",
 		"services:\n  app:\n    image: \"repo\\\n      \"\n",
 		"services:\n  app:\n    image:\n      repo\n",
 		"services:\n  app:\n    image: repo\n      continuation\n",
@@ -117,6 +120,29 @@ func TestImageDigest_UnsupportedComposeImage(t *testing.T) {
 	content := "services:\n  app:\n    image: repo\n    environment:\n      VALUE: \"escaped\\x41\"\n"
 	if _, err := ImageDigestRanges("compose.yaml", content); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestImageDigest_DockerFromContinuation(t *testing.T) {
+	for _, tc := range []struct {
+		name, file, content string
+		blocked             bool
+	}{
+		{"from continued", "Dockerfile", "FROM \\\n  repo:latest\n", true},
+		{"image continued", "Dockerfile", "FROM repo:\\\n  latest\n", true},
+		{"alias continued", "Containerfile", "from repo AS \\\n  build\n", true},
+		{"windows escape", "Dockerfile", "# escape=`\nFROM `\n repo\n", true},
+		{"crlf", "Dockerfile", "FROM \\\r\n repo\r\n", true},
+		{"other instruction", "Dockerfile", "RUN echo \\\n FROM repo\n", false},
+		{"comment", "Dockerfile", "# FROM \\\nFROM repo\n", false},
+		{"normal", "Dockerfile", "FROM repo AS build\nRUN echo \\\n hello\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ImageDigestRanges(tc.file, tc.content)
+			if (err != nil) != tc.blocked {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }
 

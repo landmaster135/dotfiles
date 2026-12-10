@@ -9,6 +9,8 @@ import (
 
 var imageDigest = regexp.MustCompile(`(?i)@sha256:[a-f0-9]{64}$`)
 var fromDigest = regexp.MustCompile(`(?i)^\s*from\s+(?:--platform=\S+\s+)?([^\s@]+)(@sha256:[a-f0-9]{64})(?:\s|$)`)
+var fromInstruction = regexp.MustCompile(`(?i)^\s*from(?:\s|$)`)
+var dockerEscape = regexp.MustCompile("(?i)^\\s*#\\s*escape\\s*=\\s*([\\\\`])\\s*$")
 var imageName = regexp.MustCompile(`^[A-Za-z0-9_$][A-Za-z0-9_./:$\-{}]*$`)
 
 // ImageDigestRanges finds image digests without parsing or executing configuration.
@@ -17,7 +19,27 @@ func ImageDigestRanges(path, content string) (map[int][][2]int, error) {
 	ranges := make(map[int][][2]int)
 	lines := strings.Split(content, "\n")
 	if name == "Dockerfile" || name == "Containerfile" {
+		escape := byte('\\')
+		continued, instructionsStarted := false, false
 		for i, line := range lines {
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+				if !instructionsStarted {
+					if directive := dockerEscape.FindStringSubmatch(line); directive != nil {
+						escape = directive[1][0]
+					}
+				}
+				continue
+			}
+			instructionsStarted = true
+			isFrom := !continued && fromInstruction.MatchString(line)
+			continued = strings.HasSuffix(trimmed, string(escape))
+			if isFrom && continued {
+				return nil, fmt.Errorf("line %d: unsupported multiline Docker FROM; use a single-line instruction", i+1)
+			}
+			if !isFrom {
+				continue
+			}
 			m := fromDigest.FindStringSubmatchIndex(line)
 			if m != nil && imageName.MatchString(line[m[2]:m[3]]) {
 				ranges[i+1] = append(ranges[i+1], [2]int{m[4], m[5]})
@@ -63,7 +85,7 @@ func composeRanges(lines []string) (map[int][][2]int, error) {
 			seenServices = true
 			servicesIndent, serviceIndent, fieldIndent = indent, -1, -1
 			value := strings.TrimSpace(line[valueStart:])
-			if strings.HasPrefix(value, "*") || strings.HasPrefix(value, "<<:") {
+			if strings.HasPrefix(value, "*") || strings.HasPrefix(value, "&") || strings.HasPrefix(value, "<<:") {
 				return nil, fmt.Errorf("line %d: unsupported Compose services alias", i+1)
 			}
 			if strings.HasPrefix(value, "{") {
@@ -96,7 +118,7 @@ func composeRanges(lines []string) (map[int][][2]int, error) {
 			}
 			servicesSeen[key] = true
 			value := strings.TrimSpace(line[valueStart:])
-			if strings.HasPrefix(value, "*") {
+			if strings.HasPrefix(value, "*") || strings.HasPrefix(value, "&") {
 				return nil, fmt.Errorf("line %d: unsupported Compose service alias", i+1)
 			}
 			if strings.HasPrefix(value, "{") {
@@ -213,12 +235,26 @@ func flowImageRanges(line string, start, imageDepth, number int) ([][2]int, erro
 		switch line[i] {
 		case '\'', '"':
 			quote := line[i]
+			keyStart := i
 			i++
 			for i < len(line) && line[i] != quote {
 				if line[i] == '\\' && quote == '"' && i+1 < len(line) {
 					i++
 				}
 				i++
+			}
+			if depth == imageDepth && i < len(line) && line[keyStart+1:i] == "image" && i+1 < len(line) && line[i+1] == ':' && (keyStart == 0 || strings.ContainsRune(" \t,{", rune(line[keyStart-1]))) {
+				if seenImage {
+					return nil, fmt.Errorf("line %d: duplicate Compose image", number)
+				}
+				seenImage = true
+				span, err := imageValueRange(line, i+2, number)
+				if err != nil {
+					return nil, err
+				}
+				if span[1] > span[0] {
+					ranges = append(ranges, span)
+				}
 			}
 		case '#':
 			if i == 0 || line[i-1] == ' ' || line[i-1] == '\t' {
