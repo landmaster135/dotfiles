@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/operations/home_paths"
-	"gopkg.in/yaml.v3"
 )
 
 func TestImageDigestRanges(t *testing.T) {
@@ -26,6 +25,7 @@ func TestImageDigestRanges(t *testing.T) {
 		{"Dockerfile", "ENV image=repo@sha256:" + hex + "\n", 0},
 		{"Dockerfile", "FROM repo@sha256:" + hex[:63] + "\n", 0},
 		{"Dockerfile", "FROM repo@sha256:" + hex + "a\n", 0},
+		{"Dockerfile", "FROM repo@sha256:" + hex + "#suffix\n", 0},
 		{"Dockerfile", "FROM repo@sha256:" + hex[:63] + "g\n", 0},
 		{"Dockerfile", "FROM @sha256:" + hex + "\n", 0},
 		{"config.yaml", "services:\n  app:\n    image: repo@sha256:" + hex + "\n", 0},
@@ -40,7 +40,7 @@ func TestImageDigestRanges(t *testing.T) {
 	} {
 		t.Run(tc.name+"/"+string(rune('a'+tc.count)), func(t *testing.T) {
 			ranges, err := ImageDigestRanges(tc.name, tc.content)
-			invalid := tc.content == "services: {app: {image: [invalid]}}\n" || tc.content == "services: [\n"
+			invalid := tc.content == "services: {app: {image: [invalid]}}\n"
 			if (err != nil) != invalid {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -52,37 +52,6 @@ func TestImageDigestRanges(t *testing.T) {
 				t.Fatalf("%#v", ranges)
 			}
 		})
-	}
-}
-
-func TestImageDigest_InvalidNodePosition(t *testing.T) {
-	ranges := make(map[int][][2]int)
-	if err := collectImageRanges(&yaml.Node{}, []string{""}, ranges); err != nil {
-		t.Fatal(err)
-	}
-	hex := strings.Repeat("01234567"+"89abcdef", 4)
-	image := &yaml.Node{Kind: yaml.ScalarNode, Line: 1, Column: 0, Value: "repo@sha256:" + hex}
-	service := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "image"}, image}}
-	services := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "app"}, service}}
-	doc := &yaml.Node{Content: []*yaml.Node{{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "services"}, services}}}}
-	err := collectImageRanges(doc, []string{"image: repo@sha256:" + hex}, ranges)
-	if err == nil || len(ranges) != 0 {
-		t.Fatalf("invalid position must not exclude content: %#v", ranges)
-	}
-}
-
-func TestByteColumn(t *testing.T) {
-	for _, tc := range []struct {
-		line         string
-		column, want int
-		ok           bool
-	}{
-		{"日本a", 0, 0, false}, {"日本a", 1, 0, true}, {"日本a", 2, 3, true},
-		{"日本a", 3, 6, true}, {"日本a", 4, 7, true}, {"日本a", 5, 7, false},
-	} {
-		if got, ok := byteColumn(tc.line, tc.column); got != tc.want || ok != tc.ok {
-			t.Errorf("%d: %d %v", tc.column, got, ok)
-		}
 	}
 }
 
@@ -132,7 +101,13 @@ func TestImageDigest_UnsupportedComposeImage(t *testing.T) {
 		"services:\n  app:\n    image: >-\n      repo@sha256:" + hex + "\n",
 		"services:\n  app:\n    image: \"repo@sha256:\\x30" + hex[1:] + "\"\n",
 		"services:\n  app:\n    image: \"repo\\x41\"\n",
-		"services: [\n",
+		"services:\n  app:\n    image: \"repo\\\n      \"\n",
+		"services:\n  app:\n    image:\n      repo\n",
+		"services:\n  app:\n    image: repo\n      continuation\n",
+		"services: {app: {image: repo\n  continuation}}\n",
+		"services:\n  app: {image: repo # comment\n    }\n",
+		"services:\n  app:\n    image: repo\n    image: other\n",
+		"services: {}\nservices: {}\n",
 	} {
 		got, err := ImageDigestRanges("compose.yaml", content)
 		if err == nil || len(got) != 0 || strings.Contains(err.Error(), hex) {
@@ -150,6 +125,7 @@ func TestImageDigest_AliasesAndEmptyBlocks(t *testing.T) {
 	for _, tc := range []struct{ name, content string }{
 		{"service alias", "x: &base {image: \"repo\\x41\"}\nservices: {app: *base}\n"},
 		{"service merge", "x: &base {image: 'repo@sha256:" + hex + "'}\nservices: {app: {<<: *base}}\n"},
+		{"block service merge", "x: &base {image: repo}\nservices:\n  app:\n    <<: *base\n"},
 		{"services alias", "x: &all {app: {image: repo}}\nservices: *all\n"},
 		{"services merge", "x: &all {app: {image: repo}}\nservices: {<<: *all}\n"},
 		{"root merge", "x: &base {services: {app: {image: repo}}}\n<<: *base\n"},
@@ -192,5 +168,34 @@ func TestImageDigest_DoesNotHideOtherValues(t *testing.T) {
 	}
 	if got := ScanExcluding(line, ranges); len(got) != 1 || got[0].Value != secret {
 		t.Fatalf("%#v", got)
+	}
+}
+
+func TestImageDigest_LineScope(t *testing.T) {
+	hex := strings.Repeat("01234567"+"89abcdef", 4)
+	digest := "@sha256:" + hex
+	for _, tc := range []struct {
+		name, content string
+		count         int
+	}{
+		{"nested environment", "services:\n  app:\n    environment:\n      image: repo" + digest + "\n", 0},
+		{"flow environment", "services: {app: {environment: {image: repo" + digest + "}}}\n", 0},
+		{"service flow", "services:\n  app: {environment: {image: repo" + digest + "}, image: repo" + digest + "}\n", 1},
+		{"comments", "# image: repo" + digest + "\nservices:\n  app:\n    image: repo" + digest + " # comment\n", 1},
+		{"next field", "services:\n  app:\n    image: repo" + digest + "\n    environment:\n      X: value\n", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ranges, err := ImageDigestRanges("compose.yaml", tc.content)
+			if err != nil {
+				t.Fatal(err)
+			}
+			count := 0
+			for _, spans := range ranges {
+				count += len(spans)
+			}
+			if count != tc.count {
+				t.Fatalf("%#v", ranges)
+			}
+		})
 	}
 }
