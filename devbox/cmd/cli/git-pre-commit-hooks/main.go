@@ -32,7 +32,7 @@ func run(args []string) int {
 	}
 	repo, err := git.Open()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintf(os.Stderr, "❌ %v\n\n🚫 FINAL RESULT: COMMIT BLOCKED\n", err)
 		return 1
 	}
 	service := usecases.Service{Index: repo, Out: os.Stdout, Err: os.Stderr, Verbose: *verbose}

@@ -76,3 +76,31 @@ func TestService_Run_MultipleErrors(t *testing.T) {
 		t.Fatal("secret leaked")
 	}
 }
+
+func TestService_ResultDisplay(t *testing.T) {
+	secret := randomValue()
+	home := "/ho" + "me/private"
+	for _, tc := range []struct {
+		name, content, result, suggestion string
+		code                              int
+	}{
+		{"clean", "clean", "✅ FINAL RESULT: COMMIT ALLOWED", "", 0},
+		{"secret", secret, "🚫 FINAL RESULT: COMMIT BLOCKED", "Remove secrets", 1},
+		{"home", home, "🚫 FINAL RESULT: COMMIT BLOCKED", "Replace forbidden home paths", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := fakeIndex{entries: []git.Entry{{Path: "a.txt"}}, contents: map[string][]byte{"a.txt": []byte(tc.content)}}
+			var out, errOut bytes.Buffer
+			s := Service{Index: idx, Out: &out, Err: &errOut}
+			if got := s.Run(); got != tc.code || !strings.Contains(out.String(), "📊 Summary:") || !strings.Contains(out.String(), tc.result) || !strings.Contains(out.String(), tc.suggestion) || errOut.Len() != 0 {
+				t.Fatalf("code=%d stdout=%q stderr=%q", got, out.String(), errOut.String())
+			}
+			if tc.name == "home" && (strings.Contains(out.String(), "Remove secrets") || !strings.Contains(out.String(), "❌ \"a.txt\":1:1")) {
+				t.Fatal(out.String())
+			}
+			if tc.name == "secret" && (strings.Contains(out.String(), secret) || !strings.Contains(out.String(), secret[:3]+strings.Repeat("*", len(secret)-3))) {
+				t.Fatal(out.String())
+			}
+		})
+	}
+}

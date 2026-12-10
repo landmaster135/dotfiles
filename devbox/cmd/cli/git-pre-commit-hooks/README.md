@@ -84,15 +84,26 @@ Linux 向けバイナリをビルドした後、`devbox` ディレクトリか�
 ## 出力例と終了コード
 問題がない場合:
 ```text
-Checked: 1, skipped: 0, findings: 0, errors: 0
-COMMIT ALLOWED
+🔍 Checking staged files for secrets and forbidden home paths...
+
+📊 Summary: Checked: 1, skipped: 0, findings: 0, errors: 0
+
+✅ FINAL RESULT: COMMIT ALLOWED
 ```
 
 シークレット候補を検出した場合の表示形式:
 ```text
-"config.txt":1:1: high entropy: ABC*********************
-Checked: 1, skipped: 0, findings: 1, errors: 0
-COMMIT BLOCKED
+🔍 Checking staged files for secrets and forbidden home paths...
+❌ "config.txt":1:1: high entropy: ABC*********************
+
+📊 Summary: Checked: 1, skipped: 0, findings: 1, errors: 0
+
+❌ COMMIT BLOCKED: Issues detected!
+
+💡 Suggestions:
+  • Remove secrets from staged files. For test placeholders, replace the whole value including any prefix with repeated characters.
+
+🚫 FINAL RESULT: COMMIT BLOCKED
 ```
 
 ホームパスを検出した場合も、ファイル・行・列とパスを表示して `COMMIT BLOCKED` を返します。読み込み失敗は標準エラー出力に表示し、`errors` 件数に加えます。
