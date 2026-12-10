@@ -1,6 +1,7 @@
 package secret_detection
 
 import (
+	"fmt"
 	"io"
 	"path/filepath"
 	"regexp"
@@ -14,7 +15,7 @@ var fromDigest = regexp.MustCompile(`(?i)^\s*from\s+(?:--platform=\S+\s+)?([^\s@
 var imageName = regexp.MustCompile(`^[A-Za-z0-9_$][A-Za-z0-9_./:$\-{}]*$`)
 
 // imageDigestRanges returns byte ranges in original lines for image references only.
-func ImageDigestRanges(path, content string) map[int][][2]int {
+func ImageDigestRanges(path, content string) (map[int][][2]int, error) {
 	name := filepath.Base(path)
 	ranges := make(map[int][][2]int)
 	lines := strings.Split(content, "\n")
@@ -25,11 +26,11 @@ func ImageDigestRanges(path, content string) map[int][][2]int {
 				ranges[i+1] = append(ranges[i+1], [2]int{m[4], m[5]})
 			}
 		}
-		return ranges
+		return ranges, nil
 	}
 	lower := strings.ToLower(name)
 	if !(lower == "compose.yaml" || lower == "compose.yml" || lower == "docker-compose.yaml" || lower == "docker-compose.yml" || ((strings.HasPrefix(lower, "compose.") || strings.HasPrefix(lower, "docker-compose.")) && (strings.HasSuffix(lower, ".yaml") || strings.HasSuffix(lower, ".yml")))) {
-		return ranges
+		return ranges, nil
 	}
 	decoder := yaml.NewDecoder(strings.NewReader(content))
 	for {
@@ -38,44 +39,50 @@ func ImageDigestRanges(path, content string) map[int][][2]int {
 			if err == io.EOF {
 				break
 			}
-			return map[int][][2]int{}
+			return nil, fmt.Errorf("invalid Compose YAML")
 		}
-		collectImageRanges(&doc, lines, ranges)
+		if err := collectImageRanges(&doc, lines, ranges); err != nil {
+			return nil, err
+		}
 	}
-	return ranges
+	return ranges, nil
 }
 
-func collectImageRanges(doc *yaml.Node, lines []string, ranges map[int][][2]int) {
+func collectImageRanges(doc *yaml.Node, lines []string, ranges map[int][][2]int) error {
 	if len(doc.Content) == 0 {
-		return
+		return nil
 	}
 	services := mappingValue(doc.Content[0], "services")
 	if services == nil || services.Kind != yaml.MappingNode {
-		return
+		return nil
 	}
 	for i := 1; i < len(services.Content); i += 2 {
 		image := mappingValue(services.Content[i], "image")
-		if image == nil || image.Kind != yaml.ScalarNode || image.Line < 1 || image.Line > len(lines) {
+		if image == nil {
 			continue
 		}
-		matched := imageDigest.FindString(image.Value)
-		if matched == "" || !imageName.MatchString(strings.TrimSuffix(image.Value, matched)) {
-			continue
+		if image.Kind != yaml.ScalarNode || image.Line < 1 || image.Line > len(lines) {
+			return fmt.Errorf("line %d: unsupported Compose image value", image.Line)
 		}
 		line := lines[image.Line-1]
 		start, ok := byteColumn(line, image.Column)
 		if !ok || start >= len(line) {
-			continue
+			return fmt.Errorf("line %d: unsupported Compose image value", image.Line)
 		}
 		if line[start] == '\'' || line[start] == '"' {
 			start++
 		}
 		if !strings.HasPrefix(line[start:], image.Value) {
+			return fmt.Errorf("line %d: unsupported Compose image value; use a single-line image without escapes", image.Line)
+		}
+		matched := imageDigest.FindString(image.Value)
+		if matched == "" || !imageName.MatchString(strings.TrimSuffix(image.Value, matched)) {
 			continue
 		}
 		pos := start + len(image.Value) - len(matched)
 		ranges[image.Line] = append(ranges[image.Line], [2]int{pos, pos + len(matched)})
 	}
+	return nil
 }
 
 func byteColumn(line string, column int) (int, bool) {

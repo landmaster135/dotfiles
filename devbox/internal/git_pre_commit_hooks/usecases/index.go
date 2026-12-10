@@ -82,7 +82,13 @@ func (s *Service) Run() int {
 				}
 			}
 		} else {
-			secrets = secret_detection.ScanExcluding(string(data), secret_detection.ImageDigestRanges(entry.Path, string(data)))
+			ranges, err := secret_detection.ImageDigestRanges(entry.Path, string(data))
+			if err != nil {
+				failed++
+				fmt.Fprintf(s.Err, "❌ ERROR %q: %v\n", entry.Path, err)
+				continue
+			}
+			secrets = secret_detection.ScanExcluding(string(data), ranges)
 			paths = home_paths.Scan(string(data))
 		}
 		checked++

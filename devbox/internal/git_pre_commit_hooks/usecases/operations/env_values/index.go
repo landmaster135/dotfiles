@@ -35,24 +35,42 @@ func Parse(content string) ([]Value, error) {
 		}
 		value := line[eq+1:]
 		trimmedValue := strings.TrimLeft(value, " \t")
-		if len(trimmedValue) > 0 && (trimmedValue[0] == '\'' || trimmedValue[0] == '"') && !closedEnvQuote(trimmedValue) {
-			return nil, fmt.Errorf("line %d: unterminated quoted value", i+1)
+		if err := validateValue(trimmedValue); err != nil {
+			return nil, fmt.Errorf("line %d: %w", i+1, err)
 		}
 		values = append(values, Value{Line: i + 1, Column: eq + 2, Value: value})
 	}
 	return values, nil
 }
 
-func closedEnvQuote(value string) bool {
-	quote := value[0]
-	for i := 1; i < len(value); i++ {
-		if value[i] == '\\' && quote == '"' && i+1 < len(value) {
-			i++
-			continue
+func validateValue(value string) error {
+	if value == "" || value[0] == '#' {
+		return nil
+	}
+	if value[0] == '\'' || value[0] == '"' {
+		quote := value[0]
+		for i := 1; i < len(value); i++ {
+			if value[i] == '\\' && quote == '"' && i+1 < len(value) {
+				i++
+				continue
+			}
+			if value[i] == quote {
+				rest := strings.TrimSpace(value[i+1:])
+				if rest != "" && !strings.HasPrefix(rest, "#") {
+					return fmt.Errorf("unexpected characters after quoted value")
+				}
+				return nil
+			}
 		}
-		if value[i] == quote {
-			return true
+		return fmt.Errorf("unterminated quoted value")
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] == '#' && (i == 0 || value[i-1] == ' ' || value[i-1] == '\t') {
+			return nil
+		}
+		if value[i] == '\'' || value[i] == '"' {
+			return fmt.Errorf("unexpected quote in unquoted value")
 		}
 	}
-	return false
+	return nil
 }

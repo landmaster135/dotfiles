@@ -50,6 +50,7 @@ func TestService_EnvPathsAndErrors(t *testing.T) {
 		{"home", "PATH=" + root + "private", 1, "\":1:6: forbidden home path", ""},
 		{"invalid", "BAD='" + secret, 1, "errors: 1", "line 1: unterminated quoted value"},
 		{"missing equal", "oops", 1, "errors: 1", "line 1: expected an assignment"},
+		{"quote inside", "KEY=prefix\"unfinished", 1, "errors: 1", "line 1: unexpected quote in unquoted value"},
 		{"bad later", "A=x\nBAD '" + secret + "'", 1, "errors: 1", "line 2: expected an assignment"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -68,6 +69,21 @@ func TestService_EnvPathsAndErrors(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestService_UnsupportedCompose(t *testing.T) {
+	hex := strings.Repeat("01234567"+"89abcdef", 4)
+	for _, content := range []string{
+		"services:\n  app:\n    image: >-\n      repo@sha256:" + hex + "\n",
+		"services:\n  app:\n    image: \"repo@sha256:\\x30" + hex[1:] + "\"\n",
+	} {
+		idx := &trackingIndex{entries: []git.Entry{{Path: "compose.yaml"}}, data: map[string][]byte{"compose.yaml": []byte(content)}}
+		var out, errOut bytes.Buffer
+		service := Service{Index: idx, Out: &out, Err: &errOut}
+		if service.Run() != 1 || !strings.Contains(out.String(), "errors: 1") || !strings.Contains(out.String(), "COMMIT BLOCKED") || !strings.Contains(errOut.String(), "unsupported Compose image") || strings.Contains(errOut.String(), hex) {
+			t.Fatalf("%q %q", out.String(), errOut.String())
+		}
 	}
 }
 

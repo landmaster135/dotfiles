@@ -528,6 +528,40 @@ func TestCLI_ConfigScope(t *testing.T) {
 	}
 }
 
+func TestCLI_UnsupportedConfig(t *testing.T) {
+	binary := buildCLI(t)
+	hex := strings.Repeat("01234567"+"89abcdef", 4)
+	for _, tc := range []struct{ name, content, want string }{
+		{".env.example", "KEY=prefix\"unfinished\n", "unexpected quote"},
+		{"compose.yaml", "services:\n  app:\n    image: >-\n      repo@sha256:" + hex + "\n", "unsupported Compose image"},
+		{"compose.yaml", "services:\n  app:\n    image: \"repo@sha256:\\x30" + hex[1:] + "\"\n", "unsupported Compose image"},
+	} {
+		dir := t.TempDir()
+		cmd := exec.Command("git", "init", "-q", dir)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+		if err := os.WriteFile(filepath.Join(dir, tc.name), []byte(tc.content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cmd = exec.Command("git", "add", "--", tc.name)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+		cmd = exec.Command(binary)
+		cmd.Dir = dir
+		var out, errOut bytes.Buffer
+		cmd.Stdout = &out
+		cmd.Stderr = &errOut
+		err := cmd.Run()
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() != 1 || !strings.Contains(out.String(), "errors: 1") || !strings.Contains(out.String(), "COMMIT BLOCKED") || !strings.Contains(errOut.String(), tc.want) || strings.Contains(errOut.String(), hex) || strings.Contains(errOut.String(), tc.content) {
+			t.Fatalf("%v %q %q", err, out.String(), errOut.String())
+		}
+	}
+}
+
 func TestCLI_ConfigRenameAndTypeChange(t *testing.T) {
 	binary := buildCLI(t)
 	dir := t.TempDir()

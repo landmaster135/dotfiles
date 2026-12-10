@@ -33,14 +33,14 @@ func TestEnvValues(t *testing.T) {
 	if len(found) != 1 || found[0].Line != 5 || found[0].Column != 17 || !strings.Contains(found[0].Value, secret) {
 		t.Fatalf("%#v", found)
 	}
-	values, err = Parse("KEY=\"x\\\"y\"\nNEXT='ok'")
-	if err != nil || len(values) != 2 {
+	values, err = Parse("KEY=\"x\\\"y\"\nNEXT='ok'\nPATH=abc#literal\nCOMMENT=abc # unmatched \" here")
+	if err != nil || len(values) != 4 {
 		t.Fatalf("%#v %v", values, err)
 	}
 }
 
 func TestEnvValues_Errors(t *testing.T) {
-	for _, input := range []string{"missing", "=value", "1BAD=value", "VALUE='unfinished", "VALUE=\"unfinished", "ok=x\nBAD"} {
+	for _, input := range []string{"missing", "=value", "1BAD=value", "VALUE='unfinished", "VALUE=\"unfinished", "VALUE=prefix\"unfinished", "VALUE=prefix'suffix'", "VALUE=\"ok\"suffix", "VALUE='ok'\"oops", "ok=x\nBAD"} {
 		if _, err := Parse(input); err == nil {
 			t.Errorf("accepted %q", input)
 		}

@@ -39,7 +39,11 @@ func TestImageDigestRanges(t *testing.T) {
 		{"compose.yaml", "services: [\n", 0},
 	} {
 		t.Run(tc.name+"/"+string(rune('a'+tc.count)), func(t *testing.T) {
-			ranges := ImageDigestRanges(tc.name, tc.content)
+			ranges, err := ImageDigestRanges(tc.name, tc.content)
+			invalid := tc.content == "services: {app: {image: [invalid]}}\n" || tc.content == "services: [\n"
+			if (err != nil) != invalid {
+				t.Fatalf("unexpected error: %v", err)
+			}
 			count := 0
 			for _, v := range ranges {
 				count += len(v)
@@ -53,14 +57,16 @@ func TestImageDigestRanges(t *testing.T) {
 
 func TestImageDigest_InvalidNodePosition(t *testing.T) {
 	ranges := make(map[int][][2]int)
-	collectImageRanges(&yaml.Node{}, []string{""}, ranges)
+	if err := collectImageRanges(&yaml.Node{}, []string{""}, ranges); err != nil {
+		t.Fatal(err)
+	}
 	hex := strings.Repeat("01234567"+"89abcdef", 4)
 	image := &yaml.Node{Kind: yaml.ScalarNode, Line: 1, Column: 0, Value: "repo@sha256:" + hex}
 	service := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "image"}, image}}
 	services := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "app"}, service}}
 	doc := &yaml.Node{Content: []*yaml.Node{{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "services"}, services}}}}
-	collectImageRanges(doc, []string{"image: repo@sha256:" + hex}, ranges)
-	if len(ranges) != 0 {
+	err := collectImageRanges(doc, []string{"image: repo@sha256:" + hex}, ranges)
+	if err == nil || len(ranges) != 0 {
 		t.Fatalf("invalid position must not exclude content: %#v", ranges)
 	}
 }
@@ -87,7 +93,10 @@ func TestImageDigest_InvalidIsScanned(t *testing.T) {
 		{"compose.yaml", "services:\n  app:\n    image: 'repo@sha256:" + secret + "'\n"},
 		{"compose.yaml", "services:\n  app:\n    environment:\n      image: 'repo@sha256:" + secret + "'\n"},
 	} {
-		ranges := ImageDigestRanges(tc.name, tc.content)
+		ranges, err := ImageDigestRanges(tc.name, tc.content)
+		if err != nil {
+			t.Fatal(err)
+		}
 		got := ScanExcluding(tc.content, ranges)
 		if len(ranges) != 0 || len(got) != 1 || !reflect.DeepEqual(got, Scan(tc.content)) {
 			t.Fatalf("ranges=%#v findings=%#v", ranges, got)
@@ -99,7 +108,11 @@ func TestImageDigest_UnicodePosition(t *testing.T) {
 	hex := strings.Repeat("01234567"+"89abcdef", 4)
 	digest := "@sha256:" + hex
 	content := "services: {app: {environment: {VAR: 'repo" + digest + "'}, 日本語: '" + strings.Repeat("漢", 40) + "', image: 'repo" + digest + "'}}"
-	positions := ImageDigestRanges("compose.yaml", content)[1]
+	ranges, err := ImageDigestRanges("compose.yaml", content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	positions := ranges[1]
 	if len(positions) != 1 || positions[0][0] != strings.LastIndex(content, digest) || content[positions[0][0]:positions[0][1]] != digest {
 		t.Fatalf("%#v", positions)
 	}
@@ -108,8 +121,27 @@ func TestImageDigest_UnicodePosition(t *testing.T) {
 func TestImageDigest_EscapedValueDoesNotHideComment(t *testing.T) {
 	hex := strings.Repeat("01234567"+"89abcdef", 4)
 	content := "services:\n  app:\n    image: \"repo@sha256:\\x30" + hex[1:] + "\" # repo@sha256:" + hex + "\n"
-	if got := ImageDigestRanges("compose.yaml", content); len(got) != 0 {
-		t.Fatalf("escaped image must not exclude comment: %#v", got)
+	if got, err := ImageDigestRanges("compose.yaml", content); err == nil || len(got) != 0 || strings.Contains(err.Error(), hex) {
+		t.Fatalf("escaped image must fail safely: %#v %v", got, err)
+	}
+}
+
+func TestImageDigest_UnsupportedComposeImage(t *testing.T) {
+	hex := strings.Repeat("01234567"+"89abcdef", 4)
+	for _, content := range []string{
+		"services:\n  app:\n    image: >-\n      repo@sha256:" + hex + "\n",
+		"services:\n  app:\n    image: \"repo@sha256:\\x30" + hex[1:] + "\"\n",
+		"services:\n  app:\n    image: \"repo\\x41\"\n",
+		"services: [\n",
+	} {
+		got, err := ImageDigestRanges("compose.yaml", content)
+		if err == nil || len(got) != 0 || strings.Contains(err.Error(), hex) {
+			t.Fatalf("ranges=%#v err=%v", got, err)
+		}
+	}
+	content := "services:\n  app:\n    image: repo\n    environment:\n      VALUE: \"escaped\\x41\"\n"
+	if _, err := ImageDigestRanges("compose.yaml", content); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -118,7 +150,10 @@ func TestImageDigest_DoesNotHideOtherValues(t *testing.T) {
 	secret := randomValue()
 	root := "/ho" + "me/"
 	content := "services:\n  app:\n    image: 'repo@sha256:" + hex + "' # " + secret + "\n    environment:\n      KEY: '" + secret + "'\n      PATH: '" + root + "private'\n    secrets: ['" + secret + "']\n"
-	ranges := ImageDigestRanges("compose.yaml", content)
+	ranges, err := ImageDigestRanges("compose.yaml", content)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := ScanExcluding(content, ranges); len(got) != 3 {
 		t.Fatalf("%#v", got)
 	}
@@ -126,7 +161,11 @@ func TestImageDigest_DoesNotHideOtherValues(t *testing.T) {
 		t.Fatalf("%#v", got)
 	}
 	line := "FROM repo@sha256:" + hex + " AS build # " + secret
-	if got := ScanExcluding(line, ImageDigestRanges("Dockerfile", line)); len(got) != 1 || got[0].Value != secret {
+	ranges, err = ImageDigestRanges("Dockerfile", line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ScanExcluding(line, ranges); len(got) != 1 || got[0].Value != secret {
 		t.Fatalf("%#v", got)
 	}
 }
