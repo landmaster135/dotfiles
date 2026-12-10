@@ -1,0 +1,87 @@
+package usecases
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/infrastructures/git"
+)
+
+type trackingIndex struct {
+	entries []git.Entry
+	data    map[string][]byte
+	reads   []string
+}
+
+func (i *trackingIndex) Staged() ([]git.Entry, error) { return i.entries, nil }
+func (i *trackingIndex) Read(e git.Entry) ([]byte, error) {
+	i.reads = append(i.reads, e.Path)
+	return i.data[e.Path], nil
+}
+
+func TestService_ConfigurationScope(t *testing.T) {
+	secret := randomValue()
+	home := "/ho" + "me/private"
+	index := &trackingIndex{data: map[string][]byte{"settings.json": []byte(secret + " " + home)}}
+	for _, name := range []string{"notes.md", "main.go", "sample.ts", "pnpm-lock.yaml", "package-lock.json", "Cargo.lock", "go.sum", "settings.json"} {
+		index.entries = append(index.entries, git.Entry{Path: name})
+		if name != "settings.json" {
+			index.data[name] = []byte(secret + " " + home)
+		}
+	}
+	var out, errOut bytes.Buffer
+	service := Service{Index: index, Out: &out, Err: &errOut}
+	if service.Run() != 1 || len(index.reads) != 1 || index.reads[0] != "settings.json" || !strings.Contains(out.String(), "Checked: 1, skipped: 7, findings: 2, errors: 0") || !strings.Contains(out.String(), home) || strings.Contains(out.String(), secret) {
+		t.Fatalf("reads=%#v stdout=%q stderr=%q", index.reads, out.String(), errOut.String())
+	}
+}
+
+func TestService_EnvPathsAndErrors(t *testing.T) {
+	secret := randomValue()
+	root := "/ho" + "me/"
+	for _, tc := range []struct {
+		name, content string
+		code          int
+		want, wantErr string
+	}{
+		{"examples", "CODEX_BIN=/absolute/path/to/codex\nCODEX_WORKSPACE=" + root + "user/arrgent\nCODEX_HOME_HOST=${HOME}/.codex", 0, "findings: 0", ""},
+		{"secret", "# note\nKEY='" + secret + "'", 1, "\":2:6: high entropy", ""},
+		{"home", "PATH=" + root + "private", 1, "\":1:6: forbidden home path", ""},
+		{"invalid", "BAD='" + secret, 1, "errors: 1", "line 1: unterminated quoted value"},
+		{"missing equal", "oops", 1, "errors: 1", "line 1: expected an assignment"},
+		{"bad later", "A=x\nBAD '" + secret + "'", 1, "errors: 1", "line 2: expected an assignment"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := &trackingIndex{entries: []git.Entry{{Path: ".env.example"}}, data: map[string][]byte{".env.example": []byte(tc.content)}}
+			var out, errOut bytes.Buffer
+			service := Service{Index: idx, Out: &out, Err: &errOut}
+			code := service.Run()
+			if code != tc.code || !strings.Contains(out.String(), tc.want) || !strings.Contains(errOut.String(), tc.wantErr) || strings.Contains(errOut.String(), secret) || strings.Contains(out.String(), secret) {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+			}
+			if tc.wantErr != "" {
+				lines := strings.Split(tc.content, "\n")
+				badLine := lines[len(lines)-1]
+				if strings.Contains(out.String(), badLine) || strings.Contains(errOut.String(), badLine) {
+					t.Fatalf("invalid source line leaked: stdout=%q stderr=%q", out.String(), errOut.String())
+				}
+			}
+		})
+	}
+}
+
+func TestService_ConfigBothChecks(t *testing.T) {
+	secret := randomValue()
+	home := "/ho" + "me/private"
+	for _, name := range []string{"settings.json", "settings.yaml", "settings.toml", "app.config.ts"} {
+		t.Run(name, func(t *testing.T) {
+			idx := &trackingIndex{entries: []git.Entry{{Path: name}}, data: map[string][]byte{name: []byte("key: '" + secret + "'\npath: '" + home + "'")}}
+			var out, errOut bytes.Buffer
+			service := Service{Index: idx, Out: &out, Err: &errOut}
+			if service.Run() != 1 || !strings.Contains(out.String(), "findings: 2") || !strings.Contains(out.String(), home) || !strings.Contains(out.String(), secret[:3]+strings.Repeat("*", len(secret)-3)) || errOut.Len() != 0 {
+				t.Fatalf("%q %q", out.String(), errOut.String())
+			}
+		})
+	}
+}

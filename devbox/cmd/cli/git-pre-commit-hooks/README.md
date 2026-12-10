@@ -1,9 +1,9 @@
 # Git pre-commit hooks
-Git の pre-commit フックとして、コミット対象のテキストファイルからシークレット候補と禁止ホームパスを検出するツールです。問題の検出時や検査に失敗した場合は、コミットを拒否します。
+Git の pre-commit フックとして、コミット対象の設定ファイルからシークレット候補と禁止ホームパスを検出するツールです。問題の検出時や検査に失敗した場合は、コミットを拒否します。
 
 ## 概要
-- **シークレット検知**: MCP 設定、ソースコード、テストコードなどのテキスト全体から、既知のキー形式や高エントロピーの文字列を検出します。JSON の構造には依存しません。
-- **ホームパス検知**: テキスト内の禁止ホームパスを検出します。
+- **シークレット検知**: MCP 設定などの設定ファイルから、既知のキー形式や高エントロピーの文字列を検出します。JSON の構造には依存しません。
+- **ホームパス検知**: 設定ファイル内の禁止ホームパスを検出します。
 - **検査対象**: Git インデックスにステージされた内容です。作業ツリーにある未ステージの変更は検査しません。
 
 ## 機能
@@ -19,6 +19,10 @@ Git の pre-commit フックとして、コミット対象のテキストファ�
 
 テスト用のランダムな値も検出します。プレースホルダーに置き換える場合は、`sk-` などの接頭辞を含む**値全体**を同じ文字の繰り返しにしてください。
 
+`.env` で始まるファイルは代入行の最初の `=` より右側だけを両方の検査に使用します。変数展開やシェル実行は行いません。空行と行頭コメントを除き、代入として解釈できない行や未終端の引用は検査エラーとなります。
+
+Compose のサービスの `image` と Dockerfile / Containerfile の `FROM` にある、イメージ参照の SHA-256 ダイジェスト部分はシークレット検知から除外します。同じファイル内の環境変数やその他の値は引き続き検査します。Compose の `image` がエスケープや複数行で記述され、原文のダイジェスト位置を特定できない場合は除外せず通常どおり検査します。
+
 エントロピーによる判定は完全ではありません。ハッシュや長い識別子などの秘密ではない文字列を検出したり、短い秘密や対象外の文字を含む秘密を見逃したりすることがあります。
 
 ### ホームパス検知
@@ -27,7 +31,10 @@ Git の pre-commit フックとして、コミット対象のテキストファ�
 検出された実際のユーザー固有パスは、相対パス、`$HOME`、`~` などに置き換えてください。
 
 ### 対応ファイルと除外対象
-- JSON、TypeScript、Go、その他のソースコードや設定ファイルなど、UTF-8 のテキストを検査します。拡張子なしのテキストも対象です。
+- ファイル名が `.env` で始まるファイル、`.json`、`.jsonc`、`.yaml`、`.yml`、`.toml`、`.ini`、`.conf`、`.config`、`.properties`、`.xml`、`.tf`、`.tfvars`、`.tfstate`、`.hcl` を対象にします。これらの拡張子を持つ一般データも対象です。
+- `*.config.js`、`*.config.mjs`、`*.config.cjs`、`*.config.ts`、`*.config.mts`、`*.config.cts`、`Dockerfile`、`Containerfile`、`.npmrc`、`.yarnrc`、`.gitconfig`、`.netrc`、`config`、`credentials` も対象です。拡張子は大文字・小文字を区別せず、固定名と `.env` の接頭辞は区別します。
+- `*.lock`、`*.lockb`、`*.lock.json`、`*.lock.hcl`、`pnpm-lock.yaml`、`package-lock.json`、`npm-shrinkwrap.json`、`go.sum` はロックファイルとして対象外です。名前の大文字・小文字を区別せず、設定ファイルの条件より優先します。
+- 一般の Markdown、ソースコード、テストコード、上記に該当しない独自形式は対象外です。対象外のファイルに含まれるシークレットやホームパスは検出されません。ただし `.env` で始まるファイルは拡張子にかかわらず対象です。
 - 画像、動画、アーカイブ、実行ファイル、バイナリ形式の文書・データベースなどは、既知の拡張子を基に除外します。
 - NUL を含む内容や不正な UTF-8 も除外します。UTF-16 のテキストは対象外です。有効な UTF-8 と区別できないバイナリはテキストとして扱われる場合があります。
 - シンボリックリンクはリンク先をたどらず、ステージされたリンク先文字列を検査します。サブモジュールの内部は検査しません。
@@ -94,7 +101,7 @@ Linux 向けバイナリをビルドした後、`devbox` ディレクトリか�
 シークレット候補を検出した場合の表示形式:
 ```text
 🔍 Checking staged files for secrets and forbidden home paths...
-❌ "config.txt":1:1: high entropy: ABC*********************
+❌ "config.json":1:1: high entropy: ABC*********************
 
 📊 Summary: Checked: 1, skipped: 0, findings: 1, errors: 0
 
@@ -113,9 +120,12 @@ Linux 向けバイナリをビルドした後、`devbox` ディレクトリか�
 ## アーキテクチャとカスタマイズ
 - `./cmd/cli/git-pre-commit-hooks/main.go`: CLI の引数解析と実行。
 - `./internal/git_pre_commit_hooks/infrastructures/git/repository.go`: Git インデックスの列挙と blob 読み込み。
-- `./internal/git_pre_commit_hooks/usecases/services.go`: 検査の実行、集計、出力。
-- `./internal/git_pre_commit_hooks/usecases/secret_scan.go`: シークレット候補、除外プレフィックス、エントロピーと既知形式の判定。
-- `./internal/git_pre_commit_hooks/usecases/text_scan.go`: バイナリ判定とホームパス検知。
+- `./internal/git_pre_commit_hooks/usecases/index.go`: 検査の実行、集計、出力。
+- `./internal/git_pre_commit_hooks/usecases/operations/config_filter/`: 設定ファイル・ロックファイル・バイナリの判定。
+- `./internal/git_pre_commit_hooks/usecases/operations/env_values/`: `.env` の値と元の位置の取得。
+- `./internal/git_pre_commit_hooks/usecases/operations/secret_detection/`: シークレット検知と Docker イメージダイジェストの除外範囲。
+- `./internal/git_pre_commit_hooks/usecases/operations/home_paths/`: ホームパス検知。
+- `./internal/git_pre_commit_hooks/usecases/common/`: 検出結果などの共通型。
 
 検出条件や除外拡張子を変更する場合は、対応する実装とテスト、上記の説明を合わせて更新してください。
 

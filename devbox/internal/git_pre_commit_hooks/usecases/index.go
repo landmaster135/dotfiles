@@ -3,9 +3,15 @@ package usecases
 import (
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 
 	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/infrastructures/git"
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/common"
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/operations/config_filter"
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/operations/env_values"
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/operations/home_paths"
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/operations/secret_detection"
 )
 
 type Index interface {
@@ -35,6 +41,11 @@ func (s *Service) Run() int {
 			fmt.Fprintf(s.Out, "ℹ️  SKIP %q: submodule\n", entry.Path)
 			continue
 		}
+		if reason := config_filter.SkipReason(entry.Path); reason != "" {
+			skipped++
+			fmt.Fprintf(s.Out, "ℹ️  SKIP %q: %s\n", entry.Path, reason)
+			continue
+		}
 		data, err := s.Index.Read(entry)
 		if err != nil {
 			failed++
@@ -45,17 +56,39 @@ func (s *Service) Run() int {
 		if entry.Mode == "120000" {
 			classificationPath = ""
 		}
-		if reason := binaryReason(classificationPath, data); reason != "" {
+		if reason := config_filter.BinaryReason(classificationPath, data); reason != "" {
 			skipped++
 			fmt.Fprintf(s.Out, "ℹ️  SKIP %q: %s\n", entry.Path, reason)
 			continue
+		}
+		var secrets, paths []common.Finding
+		if entry.Mode != "120000" && strings.HasPrefix(filepath.Base(entry.Path), ".env") {
+			values, err := env_values.Parse(string(data))
+			if err != nil {
+				failed++
+				fmt.Fprintf(s.Err, "❌ ERROR %q: %v\n", entry.Path, err)
+				continue
+			}
+			for _, value := range values {
+				for _, f := range secret_detection.Scan(value.Value) {
+					f.Line = value.Line
+					f.Column += value.Column - 1
+					secrets = append(secrets, f)
+				}
+				for _, f := range home_paths.Scan(value.Value) {
+					f.Line = value.Line
+					f.Column += value.Column - 1
+					paths = append(paths, f)
+				}
+			}
+		} else {
+			secrets = secret_detection.ScanExcluding(string(data), secret_detection.ImageDigestRanges(entry.Path, string(data)))
+			paths = home_paths.Scan(string(data))
 		}
 		checked++
 		if s.Verbose {
 			fmt.Fprintf(s.Out, "CHECK %q\n", entry.Path)
 		}
-		secrets := scanSecrets(string(data))
-		paths := scanHomePaths(string(data))
 		for _, f := range secrets {
 			detected++
 			secretCount++

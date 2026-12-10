@@ -1,9 +1,11 @@
-package usecases
+package secret_detection
 
 import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/operations/home_paths"
 )
 
 func randomValue() string { return "4Th6Gio8" + "l2fn7F4G" + "bBw7myH2eF" }
@@ -18,7 +20,7 @@ func TestScanSecrets_Normal(t *testing.T) {
 		"// test dummy " + value, "{\"mcpServers\":{\"env\":\"" + value + "\"}}",
 		"'test" + value + "'", "'dummy" + value + "'",
 	} {
-		f := scanSecrets(input)
+		f := Scan(input)
 		if len(f) != 1 || !strings.HasSuffix(f[0].Value, value) {
 			t.Errorf("unexpected findings: %#v", f)
 		}
@@ -39,7 +41,7 @@ func TestScanSecrets_Formats(t *testing.T) {
 		{"no-extension", value},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := scanSecrets(tc.input)
+			got := Scan(tc.input)
 			if len(got) != 1 || got[0].Value != value {
 				t.Fatalf("%#v", got)
 			}
@@ -50,7 +52,7 @@ func TestScanSecrets_Formats(t *testing.T) {
 func TestScanSecrets_Multiple(t *testing.T) {
 	a := randomValue()
 	b := "sk-" + strings.Repeat("A", 48)
-	got := scanSecrets("first: '" + a + "' second: '" + b + "'\nthird: '" + a + "'")
+	got := Scan("first: '" + a + "' second: '" + b + "'\nthird: '" + a + "'")
 	if len(got) != 3 || got[0].Value != a || got[1].Value != b || got[1].Reason != "known secret pattern" || got[2].Line != 2 {
 		t.Fatalf("%#v", got)
 	}
@@ -63,7 +65,7 @@ func TestScanSecrets_Multiple(t *testing.T) {
 		}
 	}
 	known := "ghp_" + randomValue() + "AbCdEf1234"
-	if got := scanSecrets(known); len(got) != 1 || got[0].Reason != "known secret pattern" {
+	if got := Scan(known); len(got) != 1 || got[0].Reason != "known secret pattern" {
 		t.Fatalf("duplicate: %#v", got)
 	}
 }
@@ -81,13 +83,13 @@ func TestScanSecrets_ThresholdAndAlphabet(t *testing.T) {
 		for i, n := range tc.counts {
 			b.WriteString(strings.Repeat(string(alphabet[i]), n))
 		}
-		if value := b.String(); len(scanSecrets(value)) != tc.want || math.Abs(entropy(value)-entropyThreshold) > 0.00001 {
+		if value := b.String(); len(Scan(value)) != tc.want || math.Abs(entropy(value)-entropyThreshold) > 0.00001 {
 			t.Fatalf("entropy %v", entropy(value))
 		}
 	}
 	for _, c := range []string{"_", "-", "+", "/", "="} {
 		value := randomValue() + c
-		if got := scanSecrets(value); len(got) != 1 || got[0].Value != value {
+		if got := Scan(value); len(got) != 1 || got[0].Value != value {
 			t.Fatalf("%q: %#v", c, got)
 		}
 	}
@@ -112,7 +114,7 @@ func TestScanSecrets_Fixtures(t *testing.T) {
 	}
 	for _, tc := range fixtures {
 		t.Run(tc.name, func(t *testing.T) {
-			got := scanSecrets(tc.input)
+			got := Scan(tc.input)
 			if len(got) != tc.count {
 				t.Fatalf("got %#v", got)
 			}
@@ -126,13 +128,13 @@ func TestScanSecrets_Fixtures(t *testing.T) {
 func TestScanSecrets_PrefixContext(t *testing.T) {
 	value := randomValue()
 	for _, input := range []string{"import \"github.com/" + "landmaster135/devbox/internal/" + "git_pre_commit_hooks/config\"", "path = \"./" + value + "\""} {
-		if got := scanSecrets(input); len(got) != 0 {
+		if got := Scan(input); len(got) != 0 {
 			t.Fatalf("%#v", got)
 		}
 	}
 	root := "/ho" + "me/"
 	line := "\"./prefix" + root + "private\""
-	if len(scanSecrets(line)) != 0 || len(scanHomePaths(line)) != 1 {
+	if len(Scan(line)) != 0 || len(home_paths.Scan(line)) != 1 {
 		t.Fatal("home path skipped")
 	}
 }
@@ -150,7 +152,7 @@ func TestScanSecrets_Boundaries(t *testing.T) {
 		{"ya29" + "." + strings.Repeat("A", 20), 1},
 		{"ya29" + "." + strings.Repeat("A", 18), 0},
 	} {
-		if got := len(scanSecrets(tc.input)); got != tc.want {
+		if got := len(Scan(tc.input)); got != tc.want {
 			t.Errorf("length %d: got %d want %d", len(tc.input), got, tc.want)
 		}
 	}
@@ -158,10 +160,10 @@ func TestScanSecrets_Boundaries(t *testing.T) {
 		t.Fatal("entropy mismatch")
 	}
 	below := strings.Repeat("abcdefgh", 3)
-	if entropy(below) >= entropyThreshold || len(scanSecrets(below)) != 0 {
+	if entropy(below) >= entropyThreshold || len(Scan(below)) != 0 {
 		t.Fatal("below threshold")
 	}
-	if entropy(value[:24]) < entropyThreshold || len(scanSecrets(value[:24])) != 1 {
+	if entropy(value[:24]) < entropyThreshold || len(Scan(value[:24])) != 1 {
 		t.Fatal("above threshold")
 	}
 }
@@ -170,12 +172,12 @@ func TestScanSecrets_Prefixes(t *testing.T) {
 	value := randomValue()
 	for _, prefix := range []string{"github.com/", "./", "../", "std::", "crate::", "self::", "super::"} {
 		line := "import \"" + prefix + value + "\"; const key = '" + value + "'"
-		got := scanSecrets(line)
+		got := Scan(line)
 		if len(got) != 1 || got[0].Value != value {
 			t.Errorf("%q: got %#v", prefix, got)
 		}
 	}
-	if got := scanSecrets("xxgithub.com/" + value); len(got) == 0 {
+	if got := Scan("xxgithub.com/" + value); len(got) == 0 {
 		t.Fatal("similar prefix skipped")
 	}
 }

@@ -1,9 +1,8 @@
-package usecases
+package config_filter
 
 import (
 	"bytes"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -17,9 +16,7 @@ var binaryExt = map[string]bool{
 	".7z": true, ".rar": true, ".bz2": true, ".bin": true, ".dat": true, ".sqlite": true, ".sqlite3": true, ".obj": true,
 }
 
-var homePattern = regexp.MustCompile(`/ho` + `me/` + `[^\s"'\x60(){}<>,;]+`)
-
-func binaryReason(path string, data []byte) string {
+func BinaryReason(path string, data []byte) string {
 	if binaryExt[strings.ToLower(filepath.Ext(path))] {
 		return "binary extension"
 	}
@@ -27,25 +24,4 @@ func binaryReason(path string, data []byte) string {
 		return "binary content or non-UTF-8"
 	}
 	return ""
-}
-
-func scanHomePaths(content string) []Finding {
-	var findings []Finding
-	for number, line := range strings.Split(content, "\n") {
-		for _, span := range homePattern.FindAllStringIndex(line, -1) {
-			value := line[span[0]:span[1]]
-			allowed := false
-			for _, user := range []string{"user", "[username]", "alice"} {
-				prefix := "/ho" + "me/" + user
-				if value == prefix || strings.HasPrefix(value, prefix+"/") {
-					allowed = true
-					break
-				}
-			}
-			if !allowed {
-				findings = append(findings, Finding{number + 1, span[0] + 1, value, "forbidden home path"})
-			}
-		}
-	}
-	return findings
 }

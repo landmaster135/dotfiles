@@ -1,9 +1,11 @@
-package usecases
+package secret_detection
 
 import (
 	"math"
 	"regexp"
 	"strings"
+
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/common"
 )
 
 const minSecretLength = 24
@@ -19,11 +21,6 @@ var knownPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`xoxp-` + `[0-9]{12}-[0-9]{12}-[0-9]{12}-[a-zA-Z0-9]{32}`),
 }
 var dottedPattern = regexp.MustCompile(`ya29` + `\.` + `[a-zA-Z0-9_-]+`)
-
-type Finding struct {
-	Line, Column  int
-	Value, Reason string
-}
 
 func entropy(value string) float64 {
 	counts := make(map[byte]int)
@@ -65,17 +62,21 @@ func isWord(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'
 }
 
-func scanSecrets(content string) []Finding {
-	var findings []Finding
+func Scan(content string) []common.Finding {
+	return ScanExcluding(content, nil)
+}
+
+func ScanExcluding(content string, additional map[int][][2]int) []common.Finding {
+	var findings []common.Finding
 	for lineNo, line := range strings.Split(content, "\n") {
-		ranges := excludedRanges(line)
+		ranges := append(excludedRanges(line), additional[lineNo+1]...)
 		var known [][2]int
 		for _, span := range dottedPattern.FindAllStringIndex(line, -1) {
 			if span[1]-span[0] < minSecretLength || overlaps(span, ranges) {
 				continue
 			}
 			known = append(known, [2]int{span[0], span[1]})
-			findings = append(findings, Finding{lineNo + 1, span[0] + 1, line[span[0]:span[1]], "known secret pattern"})
+			findings = append(findings, common.Finding{Line: lineNo + 1, Column: span[0] + 1, Value: line[span[0]:span[1]], Reason: "known secret pattern"})
 		}
 		for _, span := range candidatePattern.FindAllStringIndex(line, -1) {
 			if overlaps(span, ranges) || overlaps(span, known) {
@@ -96,7 +97,7 @@ func scanSecrets(content string) []Finding {
 				reason = "high entropy"
 			}
 			if reason != "" {
-				findings = append(findings, Finding{lineNo + 1, span[0] + 1, value, reason})
+				findings = append(findings, common.Finding{Line: lineNo + 1, Column: span[0] + 1, Value: value, Reason: reason})
 			}
 		}
 	}

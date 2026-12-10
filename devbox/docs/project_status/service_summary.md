@@ -42,7 +42,7 @@
 *git-commit-history-retriever*: Gitリポジトリのコミット履歴を取得し、フィルタリングして表示するCLIツールです。
 *git-diff-recorder*: Git差分を記録・読み取りするCLIツールです。リポジトリの差分情報を構造化されたフォーマットでファイルに出力し、後で読み取ることができます。
 *git-info-retriever*: GitHubからリポジトリ情報を取得し、Bash関数を生成してリポジトリのクローンとZip圧縮を行うCLIツールです。
-*git-pre-commit-hooks*: Git pre-commit hook用のシークレット等に対する検知ツールです。ステージされたテキスト内のシークレット候補と禁止ホームパスを検知し、コミット前にブロックします。
+*git-pre-commit-hooks*: ステージされた設定ファイル内のシークレット候補と禁止ホームパスを検知し、コミット前にブロックします。ロックファイルは対象外です。
 *github*: GitHubのイシューを取得するCLIツールです。
 *goo-scraper*:
 *grpc-request*: gRPCサーバーにリクエストを送信するためのコマンドラインツールです。

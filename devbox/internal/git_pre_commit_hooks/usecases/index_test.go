@@ -32,7 +32,7 @@ func (f fakeIndex) Read(e git.Entry) ([]byte, error) {
 func TestService_Run_Normal(t *testing.T) {
 	secret := randomValue()
 	root := "/ho" + "me/"
-	index := fakeIndex{entries: []git.Entry{{Path: "a.ts"}, {Path: "missing"}, {Path: "b.png"}, {Path: "module", Mode: "160000"}}, contents: map[string][]byte{"a.ts": []byte(secret + "\n" + root + "private"), "b.png": []byte("x")}}
+	index := fakeIndex{entries: []git.Entry{{Path: "a.config.ts"}, {Path: "missing.json"}, {Path: "b.json"}, {Path: "module", Mode: "160000"}}, contents: map[string][]byte{"a.config.ts": []byte(secret + "\n" + root + "private"), "b.json": {0}}}
 	var out, errOut bytes.Buffer
 	service := Service{Index: index, Out: &out, Err: &errOut}
 	if code := service.Run(); code != 1 {
@@ -57,7 +57,7 @@ func TestService_Run_IndexFailure(t *testing.T) {
 
 func TestService_Run_Symlink(t *testing.T) {
 	path := "/ho" + "me/private"
-	idx := fakeIndex{entries: []git.Entry{{Path: "image.png", Mode: "120000"}}, contents: map[string][]byte{"image.png": []byte(path)}}
+	idx := fakeIndex{entries: []git.Entry{{Path: "image.json", Mode: "120000"}}, contents: map[string][]byte{"image.json": []byte(path)}}
 	var out, errOut bytes.Buffer
 	service := Service{Index: idx, Out: &out, Err: &errOut}
 	if service.Run() != 1 || !strings.Contains(out.String(), path) {
@@ -66,7 +66,7 @@ func TestService_Run_Symlink(t *testing.T) {
 }
 
 func TestService_Run_MultipleErrors(t *testing.T) {
-	idx := fakeIndex{entries: []git.Entry{{Path: "missing1"}, {Path: "ok"}, {Path: "missing2"}}, contents: map[string][]byte{"ok": []byte(randomValue())}}
+	idx := fakeIndex{entries: []git.Entry{{Path: "missing1.json"}, {Path: "ok.json"}, {Path: "missing2.json"}}, contents: map[string][]byte{"ok.json": []byte(randomValue())}}
 	var out, errOut bytes.Buffer
 	service := Service{Index: idx, Out: &out, Err: &errOut, Verbose: true}
 	if service.Run() != 1 || !strings.Contains(out.String(), "Checked: 1, skipped: 0, findings: 1, errors: 2") || strings.Count(errOut.String(), "read failed") != 2 || strings.Contains(out.String(), "COMMIT ALLOWED") {
@@ -89,13 +89,13 @@ func TestService_ResultDisplay(t *testing.T) {
 		{"home", home, "🚫 FINAL RESULT: COMMIT BLOCKED", "Replace forbidden home paths", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			idx := fakeIndex{entries: []git.Entry{{Path: "a.txt"}}, contents: map[string][]byte{"a.txt": []byte(tc.content)}}
+			idx := fakeIndex{entries: []git.Entry{{Path: "a.json"}}, contents: map[string][]byte{"a.json": []byte(tc.content)}}
 			var out, errOut bytes.Buffer
 			s := Service{Index: idx, Out: &out, Err: &errOut}
 			if got := s.Run(); got != tc.code || !strings.Contains(out.String(), "📊 Summary:") || !strings.Contains(out.String(), tc.result) || !strings.Contains(out.String(), tc.suggestion) || errOut.Len() != 0 {
 				t.Fatalf("code=%d stdout=%q stderr=%q", got, out.String(), errOut.String())
 			}
-			if tc.name == "home" && (strings.Contains(out.String(), "Remove secrets") || !strings.Contains(out.String(), "❌ \"a.txt\":1:1")) {
+			if tc.name == "home" && (strings.Contains(out.String(), "Remove secrets") || !strings.Contains(out.String(), "❌ \"a.json\":1:1")) {
 				t.Fatal(out.String())
 			}
 			if tc.name == "secret" && (strings.Contains(out.String(), secret) || !strings.Contains(out.String(), secret[:3]+strings.Repeat("*", len(secret)-3))) {
