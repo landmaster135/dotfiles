@@ -42,9 +42,9 @@
 *git-commit-history-retriever*: Gitリポジトリのコミット履歴を取得し、フィルタリングして表示するCLIツールです。
 *git-diff-recorder*: Git差分を記録・読み取りするCLIツールです。リポジトリの差分情報を構造化されたフォーマットでファイルに出力し、後で読み取ることができます。
 *git-info-retriever*: GitHubからリポジトリ情報を取得し、Bash関数を生成してリポジトリのクローンとZip圧縮を行うCLIツールです。
-*git-pre-commit-hooks*: Git pre-commit hook用のシークレット等に対する検知ツールです。JSON設定ファイル内の機密情報と、全ファイル内の禁止されたホームパスを自動検知し、コミット前にブロックします。
+*git-pre-commit-hooks*: Git pre-commit hook用のシークレット等に対する検知ツールです。ステージされたテキスト内のシークレット候補と禁止ホームパスを検知し、コミット前にブロックします。
 *github*: GitHubのイシューを取得するCLIツールです。
-*goo-scraper*: 
+*goo-scraper*:
 *grpc-request*: gRPCサーバーにリクエストを送信するためのコマンドラインツールです。
 *html-sanitizer*: main/article要素を基点にHTMLをサニタイズするCLIツールです。
 *http-request*: 任意のURLのAPIにリクエストを送信するコマンドラインツールです。
@@ -61,10 +61,10 @@
 *interactive-input*: ユーザーに1つの質問を投げかけ、標準出力へ機械的に扱いやすいキー付きの値を返すCLIツールです。Windowsバッチの `set /p` や `choice` の代替として設計されており、案内文やリトライ通知は標準エラーに集約されます。
 *iso8601-converter*: UNIXタイムスタンプとISO-8601形式の相互変換を行うコマンドラインツールです。
 *json-file-merger*: JSONファイルを読み込み、APIリクエスト用のリクエストボディを作成するツールです。
-*json-formatter-for-agent-interaction*: 
-*json-iso8601-converter*: 
-*json-modifier*: 
-*json-timestamp-modifier*: 
+*json-formatter-for-agent-interaction*:
+*json-iso8601-converter*:
+*json-modifier*:
+*json-timestamp-modifier*:
 *kana-converter*: カタカナを含む文字列を全角または半角に変換するコマンドラインツールです。また、濁音・半濁音の追加や除去、濁音と半濁音の変換ペア処理も行えます。
 *machine-info*: Ubuntu系LinuxでPCのハードウェア／ネットワーク情報を収集し、JSONとして保存するCLIツールです。
 *mcp-remote*: MCP Remote CLIツールです。
@@ -79,7 +79,7 @@
 *ollama*: Ollama サーバーの HTTP API を手元から叩くための CLI です。
 *open-weather-map*: OpenWeather APIを使用して天気予報を取得するコマンドラインツールです。
 *ops-for-golang*: Go開発でよく実行するコマンドを自動化するCLIツールです。テストカバレッジの取得、カバレッジ分析、CLIツールの実行を効率化し、出力フィルタリング機能も提供します。
-*pdf-encrypter*: 
+*pdf-encrypter*:
 *pdf-merger*: このツールは、画像からPDFを作成したり、PDFファイルから画像を抽出したりするためのコマンドラインツールです。
 *postgresql*: PostgreSQLデータベースのテーブルダンプ機能を提供するCLIツールです。
 *qdrant*: Qdrant の gRPC API を叩いてコレクション操作やベクトル upsert / 検索を行う CLI です。
@@ -123,7 +123,7 @@
 *service_implementing_viewer*: Provides a tool to inspect service implementation status across target directories.
 *shell*: Provides a shell execution tool compatible with Codex CLI shell-style command execution.
 *timezone*: Provides timezone utilities to get current time, convert timezones, and list available timezones.
-*util*: 
+*util*:
 *weather_notificator*: Sends weather forecast notifications to Discord for a specified city.
 *youtube_transcript*: Extracts transcript text from a YouTube video URL or ID.
 

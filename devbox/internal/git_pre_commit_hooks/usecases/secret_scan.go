@@ -1,0 +1,113 @@
+package usecases
+
+import (
+	"math"
+	"regexp"
+	"strings"
+)
+
+const minSecretLength = 24
+const entropyThreshold = 4.1
+
+var candidatePattern = regexp.MustCompile(`[A-Za-z0-9_+/=\-]+`)
+var excludedPrefixes = []string{"github.com/", "./", "../", "std::", "crate::", "self::", "super::"}
+var knownPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`sk-` + `[a-zA-Z0-9]{48}`),
+	regexp.MustCompile(`ghp_` + `[a-zA-Z0-9]{36}`),
+	regexp.MustCompile(`AIza` + `[0-9A-Za-z_-]{35}`),
+	regexp.MustCompile(`AKIA` + `[0-9A-Z]{16}`),
+	regexp.MustCompile(`xoxp-` + `[0-9]{12}-[0-9]{12}-[0-9]{12}-[a-zA-Z0-9]{32}`),
+}
+var dottedPattern = regexp.MustCompile(`ya29` + `\.` + `[a-zA-Z0-9_-]+`)
+
+type Finding struct {
+	Line, Column  int
+	Value, Reason string
+}
+
+func entropy(value string) float64 {
+	counts := make(map[byte]int)
+	for i := 0; i < len(value); i++ {
+		counts[value[i]]++
+	}
+	var result float64
+	for _, count := range counts {
+		p := float64(count) / float64(len(value))
+		result -= p * math.Log2(p)
+	}
+	return result
+}
+
+// excludedRanges are determined before splitting candidate characters.
+func excludedRanges(line string) [][2]int {
+	var result [][2]int
+	for i := 0; i < len(line); i++ {
+		for _, prefix := range excludedPrefixes {
+			if !strings.HasPrefix(line[i:], prefix) {
+				continue
+			}
+			if i > 0 && (isWord(line[i-1]) || line[i-1] == '.' || line[i-1] == '/') {
+				continue
+			}
+			end := i + len(prefix)
+			for end < len(line) && !strings.ContainsRune(" \t\r\n\"'`();,{}[]", rune(line[end])) {
+				end++
+			}
+			result = append(result, [2]int{i, end})
+			i = end - 1
+			break
+		}
+	}
+	return result
+}
+
+func isWord(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'
+}
+
+func scanSecrets(content string) []Finding {
+	var findings []Finding
+	for lineNo, line := range strings.Split(content, "\n") {
+		ranges := excludedRanges(line)
+		var known [][2]int
+		for _, span := range dottedPattern.FindAllStringIndex(line, -1) {
+			if span[1]-span[0] < minSecretLength || overlaps(span, ranges) {
+				continue
+			}
+			known = append(known, [2]int{span[0], span[1]})
+			findings = append(findings, Finding{lineNo + 1, span[0] + 1, line[span[0]:span[1]], "known secret pattern"})
+		}
+		for _, span := range candidatePattern.FindAllStringIndex(line, -1) {
+			if overlaps(span, ranges) || overlaps(span, known) {
+				continue
+			}
+			value := line[span[0]:span[1]]
+			if len(value) < minSecretLength {
+				continue
+			}
+			reason := ""
+			for _, pattern := range knownPatterns {
+				if pattern.MatchString(value) {
+					reason = "known secret pattern"
+					break
+				}
+			}
+			if reason == "" && entropy(value) >= entropyThreshold {
+				reason = "high entropy"
+			}
+			if reason != "" {
+				findings = append(findings, Finding{lineNo + 1, span[0] + 1, value, reason})
+			}
+		}
+	}
+	return findings
+}
+
+func overlaps(span []int, ranges [][2]int) bool {
+	for _, r := range ranges {
+		if span[0] < r[1] && span[1] > r[0] {
+			return true
+		}
+	}
+	return false
+}

@@ -1,391 +1,134 @@
 # Git pre-commit hooks
-
-Git pre-commit hook用のシークレット等に対する検知ツールです。JSON設定ファイル内の機密情報と、全ファイル内の禁止されたホームパスを自動検知し、コミット前にブロックします。
+Git の pre-commit フックとして、コミット対象のテキストファイルからシークレット候補と禁止ホームパスを検出するツールです。問題の検出時や検査に失敗した場合は、コミットを拒否します。
 
 ## 概要
-
-このツールは、以下の2つの主要機能を提供します：
-
-1. **シークレット検知**: MCP（Model Context Protocol）設定ファイルなどのJSON設定ファイル内に含まれる可能性のある機密情報（APIキー、トークン、パスワードなど）を検知
-2. **禁止パス検知**: 全ファイル内のホームパスを検知し、`/home/user`以外の場合はコミットをブロック
+- **シークレット検知**: MCP 設定、ソースコード、テストコードなどのテキスト全体から、既知のキー形式や高エントロピーの文字列を検出します。JSON の構造には依存しません。
+- **ホームパス検知**: テキスト内の禁止ホームパスを検出します。
+- **検査対象**: Git インデックスにステージされた内容です。作業ツリーにある未ステージの変更は検査しません。
 
 ## 機能
+### シークレット検知
+英数字と `_`、`-`、`+`、`/`、`=` の連続文字列を候補とします。24文字以上の候補を対象に、文字頻度から計算した Shannon エントロピーが **4.1 bits/文字以上**の場合、または既知形式に一致する場合に検出します。24文字未満の候補は既知形式でも検出しません。
 
-### シークレット検知対象
+既知形式には OpenAI API キー、GitHub PAT、Google API キー、Google OAuth トークン、Slack トークンなどがあります。検出結果にはファイル名、行・列、理由とマスクした値を表示します。値の先頭3文字以外は `*` に置き換えます。
 
-- **疑わしいキー名**: `api_key`, `secret_key`, `access_token`, `password`など
-- **実際のシークレットパターン**: OpenAI APIキー、GitHub PAT、AWS Access Keyなど
-- **高エントロピー値**: ランダムな文字列の検出
+次のプレフィックスで始まる文字列は、シークレット検知の対象外です。同じ行にある別の文字列や、ホームパスの検査には適用しません。
+- `github.com/`
+- `./`、`../`
+- `std::`、`crate::`、`self::`、`super::`
 
-### ホームパス検知対象
+テスト用のランダムな値も検出します。プレースホルダーに置き換える場合は、`sk-` などの接頭辞を含む**値全体**を同じ文字の繰り返しにしてください。
 
-- **禁止パス**: `/home/[username]`形式のパス（実際のユーザー名を含むパス）
-- **許可パス**: `/home/user`（汎用的なユーザーホームパス）
+エントロピーによる判定は完全ではありません。ハッシュや長い識別子などの秘密ではない文字列を検出したり、短い秘密や対象外の文字を含む秘密を見逃したりすることがあります。
 
-### 許可される値（シークレット検知）
+### ホームパス検知
+ホームディレクトリを直接指定するパスを検査し、禁止パスを検出した場合は、ファイル名、行・列とパスをマスクせずに表示します。`/home/user`、`/home/alice`、`/home/[username]` とその配下は許可します。許可名の直後に別の文字が続く場合は、許可パスとして扱いません。
 
-- プレースホルダー値: `YOUR_API_KEY`, `PLACEHOLDER`など
-- `YOUR_`で始まる値
-- 短い値（8文字未満）
-- テスト用の値: `test`, `demo`, `example`など
+検出された実際のユーザー固有パスは、相対パス、`$HOME`、`~` などに置き換えてください。
+
+### 対応ファイルと除外対象
+- JSON、TypeScript、Go、その他のソースコードや設定ファイルなど、UTF-8 のテキストを検査します。拡張子なしのテキストも対象です。
+- 画像、動画、アーカイブ、実行ファイル、バイナリ形式の文書・データベースなどは、既知の拡張子を基に除外します。
+- NUL を含む内容や不正な UTF-8 も除外します。UTF-16 のテキストは対象外です。有効な UTF-8 と区別できないバイナリはテキストとして扱われる場合があります。
+- シンボリックリンクはリンク先をたどらず、ステージされたリンク先文字列を検査します。サブモジュールの内部は検査しません。
+- 対象外ファイルは、スキップ理由とともに表示されます。ファイルを読み取れない場合はスキップではなくエラーになります。
 
 ## インストール
-
+`devbox` ディレクトリから、既存のビルドスクリプトを実行します。
 ```bash
-cd devbox
-go build -o bin/git-pre-commit-hooks cmd/cli/git-pre-commit-hooks/main.go
+./scripts/build/build_git_pre_commit_hooks.sh
+```
+
+スクリプトは Linux、Windows、macOS 向けにビルドします。Linux 向けのバイナリは `./pkg/bin/cli/linux_amd64/git-pre-commit-hooks` に出力されます。
+
+手動でビルドする場合:
+```bash
+go build -o bin/git-pre-commit-hooks ./cmd/cli/git-pre-commit-hooks
 ```
 
 ## 使用方法
-
 ### 基本構文
-
+検査する Git リポジトリ内で実行します。
 ```bash
-./bin/git-pre-commit-hooks [オプション]
+git-pre-commit-hooks [オプション]
 ```
 
-### オプション
-
-- `--version`: バージョン情報を表示
-- `--verbose`: 詳細な出力を表示
-- `--config-file <path>`: 特定の設定ファイルのみをチェック
-- `--dry-run`: 実際のGit操作なしでテスト実行
-- `--help`: ヘルプを表示
-
-## 使用例
-
-### 1. 手動実行
-
+開発時は `devbox` ディレクトリから次のように実行できます。
 ```bash
 go run ./cmd/cli/git-pre-commit-hooks
-```
-
-### 2. バージョン確認
-
-```bash
+go run ./cmd/cli/git-pre-commit-hooks --verbose
 go run ./cmd/cli/git-pre-commit-hooks --version
 ```
 
-出力:
-```
-Secret Detector v1.0.0
-```
+### オプション
+| フラグ | 必須 | デフォルト | 説明 |
+|---|---|---|---|
+| `--verbose` | いいえ | false | 検査対象のファイル名を表示 |
+| `--version` | いいえ | false | バージョンを表示 |
+| `--help` | いいえ | false | 使用方法を表示 |
 
-### 3. 詳細出力で実行
+以前の `--config-file` と `--dry-run` は使用できません。通常実行ではステージ済みファイルを検査します。
 
+## Git Hook との統合
+### 自動セットアップ
+Linux 向けバイナリをビルドした後、`devbox` ディレクトリから対象リポジトリを指定して実行します。
 ```bash
-go run ./cmd/cli/git-pre-commit-hooks --verbose
+./scripts/initialize/setup-git-pre-commit-hooks.sh /path/to/repository
 ```
 
-### 4. 特定ファイルのみチェック
-
-```bash
-go run ./cmd/cli/git-pre-commit-hooks --config-file=config.json
-```
-
-### 5. ドライランモード
-
-```bash
-go run ./cmd/cli/git-pre-commit-hooks --dry-run
-```
-
-### 6. Git pre-commitフックとして使用
-
-```bash
-# .git/hooks/pre-commit に設定
-#!/bin/bash
-./bin/git-pre-commit-hooks
-```
-
-## 検知例
-
-### 安全な設定例（シークレット検知）
-
-```json
-{
-  "mcpServers": {
-    "weather-server": {
-      "command": "weather-mcp",
-      "env": {
-        "API_KEY": "YOUR_API_KEY",
-        "SECRET": "PLACEHOLDER"
-      }
-    }
-  }
-}
-```
-
-出力:
-```
-🔍 Checking for secrets and forbidden paths in files...
-📋 Checking JSON configuration files for secrets...
-📁 Checking configuration file: config.json
-  Found 1 server(s) in configuration
-  Found 2 environment variable(s) total
-    ✅ weather-server.API_KEY: safe placeholder value
-    ✅ weather-server.SECRET: safe placeholder value
-
-  Summary: Found 2 placeholder(s), 0 potential secret(s)
-
-📋 Checking all files for /home paths...
-  Summary: Found 0 /home path(s) in 1 file(s)
-
-📊 Analysis Results:
-  Overall Summary: Found 0 /home path(s), 2 placeholder(s), 0 potential secret(s)
-
-✅ Scan completed. No issues detected in 1 file(s).
-```
-
-### 危険な設定例（シークレット検知）
-
-```json
-{
-  "mcpServers": {
-    "openai-server": {
-      "command": "openai-mcp",
-      "env": {
-        "OPENAI_API_KEY": "sk-1234567890abcdef1234567890abcdef1234567890abcdef"
-      }
-    }
-  }
-}
-```
-
-### 禁止パス検知例
-
-ファイル内容:
-```
-# 設定ファイル
-LOG_PATH=/home/alice/logs/app.log
-CONFIG_PATH=/home/user/config/app.conf
-```
-
-出力:
-```
-🔍 Checking for secrets and forbidden paths in files...
-📋 Checking JSON configuration files for secrets...
-ℹ️  No configuration files found in this commit.
-
-📋 Checking all files for /home paths...
-    ❌ config.txt:1: forbidden /home path detected
-      Content: LOG_PATH=/home/alice/logs/app.log
-    ✅ config.txt:2: allowed /home path
-      Content: CONFIG_PATH=/home/user/config/app.conf
-
-  Summary: Found 2 /home path(s) in 1 file(s)
-
-📊 Analysis Results:
-  Overall Summary: Found 2 /home path(s), 0 placeholder(s), 0 potential secret(s)
-
-❌ COMMIT BLOCKED: Issues detected!
-
-💡 Suggestions:
-📋 For /home paths:
-  1. Replace absolute paths with relative paths or environment variables
-  2. Use '/home/user' if you need to reference a generic user home
-  3. Consider using placeholders like '$HOME' or '~'
-  4. If this is intentional, use: git commit --no-verify
-```
-
-## 対応ファイル形式
-
-### シークレット検知対象
-
-- `*.json`
-- `*.config.js`
-- `*.config.ts`
-- `mcp_settings.json`
-- `claude_desktop_config.json`
-- `cline_mcp_settings.json`
-
-### ホームパス検知対象
-
-- 全てのテキストファイル（バイナリファイルは除外）
-- 除外されるバイナリファイル拡張子:
-  - 画像: `.jpg`, `.jpeg`, `.png`, `.gif`, `.bmp`, `.tiff`, `.webp`
-  - 動画: `.mp3`, `.mp4`, `.avi`, `.mov`, `.wmv`, `.flv`, `.mkv`
-  - ドキュメント: `.pdf`, `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`
-  - アーカイブ: `.zip`, `.tar`, `.gz`, `.bz2`, `.7z`, `.rar`
-  - 実行ファイル: `.exe`, `.dll`, `.so`, `.dylib`, `.a`, `.o`, `.obj`
-  - データベース: `.bin`, `.dat`, `.db`, `.sqlite`, `.sqlite3`
-
-## 検知パターン
-
-### 疑わしいキー名パターン
-
-- `api[_-]?key`
-- `secret[_-]?key`
-- `access[_-]?token`
-- `private[_-]?key`
-- `client[_-]?secret`
-- `auth[_-]?token`
-- `bearer[_-]?token`
-- `webhook[_-]?url`
-- `database[_-]?url`
-- `password`
-- `secret`
-- `token`
-- `key`
-
-### 実際のシークレットパターン
-
-- OpenAI API key: `sk-[a-zA-Z0-9]{48}`
-- Slack token: `xoxp-[0-9]{12}-[0-9]{12}-[0-9]{12}-[a-zA-Z0-9]{32}`
-- GitHub PAT: `ghp_[a-zA-Z0-9]{36}`
-- Google API key: `AIza[0-9A-Za-z_-]{35}`
-- AWS access key: `AKIA[0-9A-Z]{16}`
-- Google OAuth token: `ya29\.[a-zA-Z0-9_-]+`
-- UUID format: `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`
-
-### ホームパス検知パターン
-
-- **検知対象**: `/home`を含む文字列
-- **許可パターン**: `/home/user`を含む文字列
-- **禁止パターン**: `/home/[username]`というような実際のユーザー名を含む文字列
-
-## エラーハンドリング
-
-- Gitリポジトリでない場合のエラー
-- ステージされたファイルの取得エラー
-- JSON解析エラー
-- ファイル読み込みエラー
-- バイナリファイルの自動スキップ
-
-## アーキテクチャ
-
-```
-cmd/cli/git-pre-commit-hooks/main.go         # CLIエントリーポイント
-internal/secret_detector/
-├── config/
-│   ├── config.go                      # JSON設定ファイル読み込み
-│   └── file_system.go                 # ファイルシステム操作
-├── domain/                            # ドメインモデル
-│   ├── models.go                      # 構造体定義
-│   └── patterns.go                    # 検知パターン定義
-└── usecases/
-    ├── services.go                    # ビジネスロジック
-    ├── services_test.go               # テストコード
-    └── repositories.go                # リポジトリインターフェース
-```
-
-## Git Hookとの統合
-
-### 自動セットアップ（元のスクリプト使用）
-
-```bash
-./scripts/initialize/setup-git-pre-commit-hooks.sh
-```
+既存の `pre-commit` フックがある場合、スクリプトはバックアップを作成してから置き換えます。既にセットアップ済みの場合も、新しいバイナリをビルドしてから同じスクリプトを実行すると更新できます。
 
 ### 手動セットアップ
+ビルド済みバイナリを対象リポジトリから実行できる場所に配置し、Git の hooks ディレクトリにある `pre-commit` から呼び出します。Git の `core.hooksPath` を変更している場合も、実際に使われる hooks ディレクトリに配置してください。
 
-1. ツールをビルド:
-```bash
-go build -o .git/hooks/git-pre-commit-hooks cmd/cli/git-pre-commit-hooks/main.go
+## 出力例と終了コード
+問題がない場合:
+```text
+Checked: 1, skipped: 0, findings: 0, errors: 0
+COMMIT ALLOWED
 ```
 
-2. pre-commitフックを作成:
-```bash
-cat > .git/hooks/pre-commit << 'EOF'
-#!/bin/bash
-.git/hooks/git-pre-commit-hooks
-EOF
-chmod +x .git/hooks/pre-commit
+シークレット候補を検出した場合の表示形式:
+```text
+"config.txt":1:1: high entropy: ABC*********************
+Checked: 1, skipped: 0, findings: 1, errors: 0
+COMMIT BLOCKED
 ```
 
-## バイパス方法
+ホームパスを検出した場合も、ファイル・行・列とパスを表示して `COMMIT BLOCKED` を返します。読み込み失敗は標準エラー出力に表示し、`errors` 件数に加えます。
+- **終了コード 0**: 検出・検査エラーなし、またはヘルプ・バージョン表示。
+- **終了コード 1**: シークレット候補または禁止ホームパスの検出、Git やファイルの検査エラー、無効な引数。
 
-緊急時やテスト時にチェックをスキップする場合:
+## アーキテクチャとカスタマイズ
+- `./cmd/cli/git-pre-commit-hooks/main.go`: CLI の引数解析と実行。
+- `./internal/git_pre_commit_hooks/infrastructures/git/repository.go`: Git インデックスの列挙と blob 読み込み。
+- `./internal/git_pre_commit_hooks/usecases/services.go`: 検査の実行、集計、出力。
+- `./internal/git_pre_commit_hooks/usecases/secret_scan.go`: シークレット候補、除外プレフィックス、エントロピーと既知形式の判定。
+- `./internal/git_pre_commit_hooks/usecases/text_scan.go`: バイナリ判定とホームパス検知。
 
-```bash
-git commit --no-verify
-```
-
-## 終了コード
-
-- `0`: 成功（問題未検出）
-- `1`: 失敗（シークレットまたは禁止パス検出、またはエラー）
-
-## 設定のカスタマイズ
-
-パターンや許可値をカスタマイズしたい場合は、以下のファイルを編集してください:
-
-- `internal/secret_detector/domain/patterns.go`: 検知パターンの定義
-- `internal/secret_detector/usecases/services.go`: 検知ロジックの調整
-
-### カスタマイズ例
-
-**新しいバイナリファイル拡張子の追加**
-
-`domain/patterns.go`の`GetBinaryFileExtensions()`に追加:
-
-```go
-func GetBinaryFileExtensions() []string {
-  return []string{
-    // 既存の拡張子...
-    ".custom", ".binary",  // 新しい拡張子を追加
-  }
-}
-```
+検出条件や除外拡張子を変更する場合は、対応する実装とテスト、上記の説明を合わせて更新してください。
 
 ## テスト
-
-### 単体テストの実行
-
+`devbox` ディレクトリで実行します。
 ```bash
-cd devbox
-go test ./internal/secret_detector/usecases -v
-```
-
-### テストカバレッジの確認
-
-```bash
-cd devbox
-go test -coverprofile=coverage.out ./internal/secret_detector/usecases
+go test ./internal/git_pre_commit_hooks/... ./cmd/cli/git-pre-commit-hooks
+go test -coverprofile=coverage.out ./internal/git_pre_commit_hooks/... ./cmd/cli/git-pre-commit-hooks
 go tool cover -html=coverage.out -o coverage.html
 ```
 
+テストには、一時 Git リポジトリでのステージ内容の検査と、本ツール自身のソース・ドキュメントの自己検査が含まれます。
+
 ## トラブルシューティング
-
-### よくある問題
-
-1. **"This directory is not a Git repository"**
-  - Gitリポジトリ内で実行してください
-
-2. **"No configuration files found"**
-  - ステージされた設定ファイルがない場合の正常な動作です
-
-3. **"Error checking file"**
-  - JSONファイルの形式を確認してください
-
-4. **"Skipping binary file"**
-  - バイナリファイルは自動的にスキップされます（正常な動作）
-
-5. **"/home path detected but allowed"**
-  - `/home/user`パスは許可されています（正常な動作）
-
-### デバッグ
-
-詳細な情報が必要な場合は、`--verbose`オプションを使用してください:
-
-```bash
-go run ./cmd/cli/git-pre-commit-hooks --verbose
-```
+- **Git リポジトリを取得できない**: リポジトリ内で実行しているか、`git` コマンドを利用できるか確認してください。
+- **検査エラーになる**: 表示されたファイルとエラーを確認してください。未解決のマージ競合がある場合は、解決してからステージし直してください。
+- **検出した内容が作業ツリーと異なる**: ステージ済み内容を検査しています。`git diff --cached` でコミット対象を確認してください。
+- **テスト用の値が検出される**: 接頭辞を含めた値全体を同じ文字の繰り返しに置き換えてください。
+- **詳細を確認したい**: `--verbose` を指定してください。
 
 ## 更新履歴
-
-### v1.1.0 (最新)
-- 新機能: 全ファイル内の`/home`パス検知機能を追加
-- `/home/user`パスは許可、その他の`/home/[username]`パスは禁止
-- バイナリファイルの自動除外機能
-- 統合された結果表示とエラーメッセージ
-- 包括的なテストスイートの追加
-
-### v1.0.0
-- 初期リリース
-- JSON設定ファイル内のシークレット検知機能
-- Git pre-commit hook対応
-- 基本的なCLIオプション
+- **v2.0.0**: 形式に依存しないテキスト検査とステージ済み内容の読み込みに変更。検査エラーを失敗として扱います。
+- **v1.1.0**: ホームパス検知とバイナリの除外を追加。
+- **v1.0.0**: JSON 設定ファイルのシークレット検知を追加。
 
 ## ライセンス
-
 このプロジェクトのライセンスに従います。
