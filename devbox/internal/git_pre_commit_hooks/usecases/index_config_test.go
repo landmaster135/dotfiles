@@ -87,6 +87,27 @@ func TestService_UnsupportedCompose(t *testing.T) {
 	}
 }
 
+func TestService_ComposeSymlink(t *testing.T) {
+	root := "/ho" + "me/"
+	for _, tc := range []struct {
+		target string
+		code   int
+		want   string
+	}{
+		{"foo: [", 0, "COMMIT ALLOWED"},
+		{root + "private", 1, "forbidden home path"},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			idx := &trackingIndex{entries: []git.Entry{{Path: "compose.yaml", Mode: "120000"}}, data: map[string][]byte{"compose.yaml": []byte(tc.target)}}
+			var out, errOut bytes.Buffer
+			service := Service{Index: idx, Out: &out, Err: &errOut}
+			if code := service.Run(); code != tc.code || !strings.Contains(out.String(), tc.want) || errOut.Len() != 0 {
+				t.Fatalf("%d %q %q", code, out.String(), errOut.String())
+			}
+		})
+	}
+}
+
 func TestService_ConfigBothChecks(t *testing.T) {
 	secret := randomValue()
 	home := "/ho" + "me/private"

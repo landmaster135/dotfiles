@@ -62,7 +62,10 @@ func (s *Service) Run() int {
 			continue
 		}
 		var secrets, paths []common.Finding
-		if entry.Mode != "120000" && strings.HasPrefix(filepath.Base(entry.Path), ".env") {
+		if entry.Mode == "120000" {
+			secrets = secret_detection.Scan(string(data))
+			paths = home_paths.Scan(string(data))
+		} else if strings.HasPrefix(filepath.Base(entry.Path), ".env") {
 			values, err := env_values.Parse(string(data))
 			if err != nil {
 				failed++

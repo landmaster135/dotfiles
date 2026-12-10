@@ -145,6 +145,31 @@ func TestImageDigest_UnsupportedComposeImage(t *testing.T) {
 	}
 }
 
+func TestImageDigest_AliasesAndEmptyBlocks(t *testing.T) {
+	hex := strings.Repeat("01234567"+"89abcdef", 4)
+	for _, tc := range []struct{ name, content string }{
+		{"service alias", "x: &base {image: \"repo\\x41\"}\nservices: {app: *base}\n"},
+		{"service merge", "x: &base {image: 'repo@sha256:" + hex + "'}\nservices: {app: {<<: *base}}\n"},
+		{"services alias", "x: &all {app: {image: repo}}\nservices: *all\n"},
+		{"services merge", "x: &all {app: {image: repo}}\nservices: {<<: *all}\n"},
+		{"root merge", "x: &base {services: {app: {image: repo}}}\n<<: *base\n"},
+		{"image alias", "x: &name repo\nservices: {app: {image: *name}}\n"},
+		{"empty folded", "services:\n  app:\n    image: >-\n"},
+		{"empty literal", "services:\n  app:\n    image: |-\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ranges, err := ImageDigestRanges("compose.yaml", tc.content)
+			if err == nil || len(ranges) != 0 || strings.Contains(err.Error(), hex) {
+				t.Fatalf("ranges=%#v err=%v", ranges, err)
+			}
+		})
+	}
+	content := "x: &unused {image: repo}\nservices: {app: {image: repo}}\n"
+	if _, err := ImageDigestRanges("compose.yaml", content); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestImageDigest_DoesNotHideOtherValues(t *testing.T) {
 	hex := strings.Repeat("01234567"+"89abcdef", 4)
 	secret := randomValue()

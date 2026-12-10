@@ -535,6 +535,9 @@ func TestCLI_UnsupportedConfig(t *testing.T) {
 		{".env.example", "KEY=prefix\"unfinished\n", "unexpected quote"},
 		{"compose.yaml", "services:\n  app:\n    image: >-\n      repo@sha256:" + hex + "\n", "unsupported Compose image"},
 		{"compose.yaml", "services:\n  app:\n    image: \"repo@sha256:\\x30" + hex[1:] + "\"\n", "unsupported Compose image"},
+		{"compose.yaml", "x: &base {image: \"repo\\x41\"}\nservices: {app: *base}\n", "unsupported Compose service"},
+		{"compose.yaml", "x: &base {image: 'repo@sha256:" + hex + "'}\nservices: {app: {<<: *base}}\n", "unsupported Compose service"},
+		{"compose.yaml", "services:\n  app:\n    image: >-\n", "unsupported Compose image"},
 	} {
 		dir := t.TempDir()
 		cmd := exec.Command("git", "init", "-q", dir)
@@ -559,6 +562,47 @@ func TestCLI_UnsupportedConfig(t *testing.T) {
 		if !ok || exit.ExitCode() != 1 || !strings.Contains(out.String(), "errors: 1") || !strings.Contains(out.String(), "COMMIT BLOCKED") || !strings.Contains(errOut.String(), tc.want) || strings.Contains(errOut.String(), hex) || strings.Contains(errOut.String(), tc.content) {
 			t.Fatalf("%v %q %q", err, out.String(), errOut.String())
 		}
+	}
+}
+
+func TestCLI_ComposeSymlink(t *testing.T) {
+	binary := buildCLI(t)
+	for _, tc := range []struct {
+		target, want string
+		code         int
+	}{
+		{"foo: [", "COMMIT ALLOWED", 0},
+		{"/ho" + "me/private", "forbidden home path", 1},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			dir := t.TempDir()
+			cmd := exec.Command("git", "init", "-q", dir)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v %s", err, out)
+			}
+			if err := os.Symlink(tc.target, filepath.Join(dir, "compose.yaml")); err != nil {
+				t.Fatal(err)
+			}
+			cmd = exec.Command("git", "add", "compose.yaml")
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v %s", err, out)
+			}
+			cmd = exec.Command(binary)
+			cmd.Dir = dir
+			out, err := cmd.CombinedOutput()
+			code := 0
+			if err != nil {
+				if exit, ok := err.(*exec.ExitError); ok {
+					code = exit.ExitCode()
+				} else {
+					t.Fatal(err)
+				}
+			}
+			if code != tc.code || !strings.Contains(string(out), tc.want) || strings.Contains(string(out), "invalid Compose YAML") {
+				t.Fatalf("%d %s", code, out)
+			}
+		})
 	}
 }
 

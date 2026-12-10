@@ -52,16 +52,30 @@ func collectImageRanges(doc *yaml.Node, lines []string, ranges map[int][][2]int)
 	if len(doc.Content) == 0 {
 		return nil
 	}
-	services := mappingValue(doc.Content[0], "services")
+	root := doc.Content[0]
+	if hasMerge(root) {
+		return fmt.Errorf("line %d: unsupported Compose mapping merge", root.Line)
+	}
+	services := mappingValue(root, "services")
+	if services != nil && services.Kind == yaml.AliasNode {
+		return fmt.Errorf("line %d: unsupported Compose services alias", services.Line)
+	}
 	if services == nil || services.Kind != yaml.MappingNode {
 		return nil
 	}
+	if hasMerge(services) {
+		return fmt.Errorf("line %d: unsupported Compose services merge", services.Line)
+	}
 	for i := 1; i < len(services.Content); i += 2 {
-		image := mappingValue(services.Content[i], "image")
+		service := services.Content[i]
+		if service.Kind == yaml.AliasNode || hasMerge(service) {
+			return fmt.Errorf("line %d: unsupported Compose service alias or merge", service.Line)
+		}
+		image := mappingValue(service, "image")
 		if image == nil {
 			continue
 		}
-		if image.Kind != yaml.ScalarNode || image.Line < 1 || image.Line > len(lines) {
+		if image.Kind != yaml.ScalarNode || image.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 || image.Line < 1 || image.Line > len(lines) {
 			return fmt.Errorf("line %d: unsupported Compose image value", image.Line)
 		}
 		line := lines[image.Line-1]
@@ -83,6 +97,18 @@ func collectImageRanges(doc *yaml.Node, lines []string, ranges map[int][][2]int)
 		ranges[image.Line] = append(ranges[image.Line], [2]int{pos, pos + len(matched)})
 	}
 	return nil
+}
+
+func hasMerge(node *yaml.Node) bool {
+	if node == nil || node.Kind != yaml.MappingNode {
+		return false
+	}
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		if node.Content[i].Tag == "!!merge" {
+			return true
+		}
+	}
+	return false
 }
 
 func byteColumn(line string, column int) (int, bool) {
