@@ -24,6 +24,12 @@ func (s *Service) FormatText(assessment domain.Assessment, verbose bool) string 
 		builder.WriteString(fmt.Sprintf("overall_health: %s\n", assessment.OverallHealth))
 	}
 	s.writeDiskInfoText(&builder, assessment.DiskInfo)
+	if n := assessment.NVMeInfo; n != nil {
+		builder.WriteString("nvme_info:\n")
+		for _, line := range s.formatNVMELines(n) {
+			builder.WriteString(line)
+		}
+	}
 
 	if len(assessment.Findings) > 0 {
 		builder.WriteString("findings:\n")
@@ -52,6 +58,19 @@ func (s *Service) FormatText(assessment domain.Assessment, verbose bool) string 
 	}
 
 	return builder.String()
+}
+
+func (s *Service) formatNVMELines(n *domain.NVMeInfo) []string {
+	var lines []string
+	lines = s.appendInt64Line(lines, "critical_warning", n.CriticalWarning)
+	lines = s.appendInt64Line(lines, "available_spare_percent", n.AvailableSpare)
+	lines = s.appendInt64Line(lines, "available_spare_threshold_percent", n.AvailableSpareThreshold)
+	lines = s.appendInt64Line(lines, "percentage_used", n.PercentageUsed)
+	lines = s.appendInt64Line(lines, "media_and_data_integrity_errors", n.MediaErrors)
+	lines = s.appendInt64Line(lines, "error_information_log_entries", n.ErrorLogEntries)
+	lines = s.appendInt64Line(lines, "data_units_read", n.DataUnitsRead)
+	lines = s.appendInt64Line(lines, "data_units_written", n.DataUnitsWritten)
+	return lines
 }
 
 func (s *Service) writeDiskInfoText(builder *strings.Builder, diskInfo *domain.DiskInfo) {

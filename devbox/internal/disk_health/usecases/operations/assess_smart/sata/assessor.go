@@ -1,4 +1,4 @@
-package assesssmart
+package sata
 
 import (
 	"fmt"
@@ -21,13 +21,6 @@ func (s *Service) AssessReport(report *domain.SmartReport) domain.Assessment {
 		Attributes:    report.Attributes,
 	}
 
-	if report.OverallHealth == "" || len(report.Attributes) == 0 {
-		assessment.Status = domain.StatusUnknown
-		assessment.Score = 0
-		assessment.Summary = "SMART情報が不足しているため健康度を判定できません。"
-		return assessment
-	}
-
 	if strings.Contains(report.OverallHealth, "FAILED") {
 		assessment.Findings = append(assessment.Findings, domain.Finding{
 			Severity: domain.SeverityCritical,
@@ -41,6 +34,16 @@ func (s *Service) AssessReport(report *domain.SmartReport) domain.Assessment {
 	s.assessCompoundFindings(&assessment, report.Attributes)
 
 	s.finalizeAssessment(&assessment)
+	if report.OverallHealth == "" || len(report.Attributes) == 0 {
+		assessment.Findings = append(assessment.Findings, domain.Finding{Severity: domain.SeverityInfo, Message: "SMART全体ヘルスまたは属性表が不足しています"})
+		if assessment.Status == domain.StatusHealthy {
+			assessment.Status = domain.StatusUnknown
+			assessment.Score = 0
+			assessment.Summary = "SMART情報が不足しているため健康度を判定できません。"
+		} else {
+			assessment.Summary += " SMART情報が不足しているため完全な評価はできません。"
+		}
+	}
 	return assessment
 }
 

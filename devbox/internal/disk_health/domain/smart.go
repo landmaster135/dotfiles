@@ -41,6 +41,18 @@ type DiskInfo struct {
 	TotalBytesRead     *int64 `json:"total_bytes_read,omitempty"`
 }
 
+// NVMeInfo contains parsed NVMe SMART values; nil means unavailable or invalid.
+type NVMeInfo struct {
+	CriticalWarning         *int64 `json:"critical_warning,omitempty"`
+	AvailableSpare          *int64 `json:"available_spare_percent,omitempty"`
+	AvailableSpareThreshold *int64 `json:"available_spare_threshold_percent,omitempty"`
+	PercentageUsed          *int64 `json:"percentage_used,omitempty"`
+	MediaErrors             *int64 `json:"media_and_data_integrity_errors,omitempty"`
+	ErrorLogEntries         *int64 `json:"error_information_log_entries,omitempty"`
+	DataUnitsRead           *int64 `json:"data_units_read,omitempty"`
+	DataUnitsWritten        *int64 `json:"data_units_written,omitempty"`
+}
+
 type SmartReport struct {
 	Model                  string           `json:"model,omitempty"`
 	SerialNumber           string           `json:"serial_number,omitempty"`
@@ -66,6 +78,7 @@ type Assessment struct {
 	Model         string           `json:"model,omitempty"`
 	SerialNumber  string           `json:"serial_number,omitempty"`
 	DiskInfo      *DiskInfo        `json:"disk_info,omitempty"`
+	NVMeInfo      *NVMeInfo        `json:"nvme_info,omitempty"`
 	Findings      []Finding        `json:"findings,omitempty"`
 	Attributes    []SmartAttribute `json:"attributes,omitempty"`
 }

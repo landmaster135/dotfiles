@@ -1,4 +1,4 @@
-package assesssmart
+package sata
 
 import (
 	"fmt"
