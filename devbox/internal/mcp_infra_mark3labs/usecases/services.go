@@ -15,6 +15,16 @@ type GetPromptResult = config.GetPromptResult
 type PromptMessage = config.PromptMessage
 type MCPServer = config.MCPServer
 type TextContent = config.TextContent
+type Content = config.Content
+type Tool = config.Tool
+type ListResourcesRequest = config.ListResourcesRequest
+type ListResourcesResult = config.ListResourcesResult
+type ReadResourceRequest = config.ReadResourceRequest
+type ReadResourceResult = config.ReadResourceResult
+type Resource = config.Resource
+type ResourceContents = config.ResourceContents
+type TextResourceContents = config.TextResourceContents
+type BlobResourceContents = config.BlobResourceContents
 
 const (
 	RoleAssistant = config.RoleAssistant

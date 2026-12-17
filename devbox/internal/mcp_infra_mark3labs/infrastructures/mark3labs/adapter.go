@@ -8,6 +8,7 @@ import (
 
 type Adapter interface {
 	NewToolResultText(text string) *config.CallToolResult
+	FormatNumberResult(value float64) *config.CallToolResult
 	NewTextContent(text string) config.TextContent
 	NewPrompt(name string, opts ...config.PromptOption) config.Prompt
 	WithPromptDescription(description string) config.PromptOption
@@ -16,8 +17,22 @@ type Adapter interface {
 	WithDescription(description string) config.ToolOption
 	WithString(name string, opts ...config.PropertyOption) config.ToolOption
 	WithNumber(name string, opts ...config.PropertyOption) config.ToolOption
+	WithArray(name string, opts ...config.PropertyOption) config.ToolOption
+	WithBoolean(name string, opts ...config.PropertyOption) config.ToolOption
+	WithObject(name string, opts ...config.PropertyOption) config.ToolOption
+	WithReadOnlyHintAnnotation(value bool) config.ToolOption
+	WithIdempotentHintAnnotation(value bool) config.ToolOption
 	Required() config.PropertyOption
 	Description(description string) config.PropertyOption
+	Enum(values ...string) config.PropertyOption
+	Min(min float64) config.PropertyOption
+	Pattern(pattern string) config.PropertyOption
+	Items(schema any) config.PropertyOption
+
+	NewResource(uri, name string, opts ...config.ResourceOption) config.Resource
+	WithResourceDescription(description string) config.ResourceOption
+	WithMIMEType(mimeType string) config.ResourceOption
+	AddResource(s *config.MCPServer, resource config.Resource, handler config.ResourceHandlerFunc) *config.MCPServer
 
 	NewMCPServer(name, version string, opts ...config.ServerOption) *config.MCPServer
 	WithResourceCapabilities(subscribe, listChanged bool) config.ServerOption
@@ -65,6 +80,10 @@ func (a *Mark3labsAdapter) NewToolResultText(text string) *config.CallToolResult
 	return mcp.NewToolResultText(text)
 }
 
+func (a *Mark3labsAdapter) FormatNumberResult(value float64) *config.CallToolResult {
+	return mcp.FormatNumberResult(value)
+}
+
 func (a *Mark3labsAdapter) NewTextContent(text string) config.TextContent {
 	return mcp.NewTextContent(text)
 }
@@ -93,12 +112,65 @@ func (a *Mark3labsAdapter) WithNumber(name string, opts ...config.PropertyOption
 	return mcp.WithNumber(name, opts...)
 }
 
+func (a *Mark3labsAdapter) WithArray(name string, opts ...config.PropertyOption) config.ToolOption {
+	return mcp.WithArray(name, opts...)
+}
+
+func (a *Mark3labsAdapter) WithBoolean(name string, opts ...config.PropertyOption) config.ToolOption {
+	return mcp.WithBoolean(name, opts...)
+}
+
+func (a *Mark3labsAdapter) WithObject(name string, opts ...config.PropertyOption) config.ToolOption {
+	return mcp.WithObject(name, opts...)
+}
+
+func (a *Mark3labsAdapter) WithReadOnlyHintAnnotation(value bool) config.ToolOption {
+	return mcp.WithReadOnlyHintAnnotation(value)
+}
+
+func (a *Mark3labsAdapter) WithIdempotentHintAnnotation(value bool) config.ToolOption {
+	return mcp.WithIdempotentHintAnnotation(value)
+}
+
 func (a *Mark3labsAdapter) Required() config.PropertyOption {
 	return mcp.Required()
 }
 
 func (a *Mark3labsAdapter) Description(description string) config.PropertyOption {
 	return mcp.Description(description)
+}
+
+func (a *Mark3labsAdapter) Enum(values ...string) config.PropertyOption {
+	return mcp.Enum(values...)
+}
+
+func (a *Mark3labsAdapter) Min(min float64) config.PropertyOption {
+	return mcp.Min(min)
+}
+
+func (a *Mark3labsAdapter) Pattern(pattern string) config.PropertyOption {
+	return mcp.Pattern(pattern)
+}
+
+func (a *Mark3labsAdapter) Items(schema any) config.PropertyOption {
+	return mcp.Items(schema)
+}
+
+func (a *Mark3labsAdapter) NewResource(uri, name string, opts ...config.ResourceOption) config.Resource {
+	return mcp.NewResource(uri, name, opts...)
+}
+
+func (a *Mark3labsAdapter) WithResourceDescription(description string) config.ResourceOption {
+	return mcp.WithResourceDescription(description)
+}
+
+func (a *Mark3labsAdapter) WithMIMEType(mimeType string) config.ResourceOption {
+	return mcp.WithMIMEType(mimeType)
+}
+
+func (a *Mark3labsAdapter) AddResource(s *config.MCPServer, resource config.Resource, handler config.ResourceHandlerFunc) *config.MCPServer {
+	s.AddResource(resource, handler)
+	return s
 }
 
 func (a *Mark3labsAdapter) NewMCPServer(
