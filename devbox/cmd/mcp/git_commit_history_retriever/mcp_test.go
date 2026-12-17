@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // #==============================================================#
@@ -14,12 +13,12 @@ import (
 // #==============================================================#
 
 // createMockCallToolRequest は実際のCallToolRequestを作成する
-func createMockCallToolRequest(arguments map[string]interface{}) mcp.CallToolRequest {
-	return mcp.CallToolRequest{
-		Request: mcp.Request{
+func createMockCallToolRequest(arguments map[string]interface{}) mcpInfraUsecases.CallToolRequest {
+	return mcpInfraUsecases.CallToolRequest{
+		Request: mcpInfraUsecases.Request{
 			Method: "tools/call",
 		},
-		Params: mcp.CallToolParams{
+		Params: mcpInfraUsecases.CallToolParams{
 			Name:      "test_tool",
 			Arguments: arguments,
 		},
@@ -145,8 +144,8 @@ func TestHandleGetCommitHistory_Normal(t *testing.T) {
 	// ここでは関数が呼び出し可能であることを確認する。
 
 	// Arrange
-	mockRequest := mcp.CallToolRequest{
-		Params: mcp.CallToolParams{
+	mockRequest := mcpInfraUsecases.CallToolRequest{
+		Params: mcpInfraUsecases.CallToolParams{
 			Name: "get_git_commit_history",
 			Arguments: map[string]interface{}{
 				"git_dir": "/tmp/nonexistent", // 存在しないパスでエラーを期待
@@ -172,8 +171,8 @@ func TestHandleGetCommitHistoryWithDetails_Normal(t *testing.T) {
 	// ここでは関数が呼び出し可能であることを確認する。
 
 	// Arrange
-	mockRequest := mcp.CallToolRequest{
-		Params: mcp.CallToolParams{
+	mockRequest := mcpInfraUsecases.CallToolRequest{
+		Params: mcpInfraUsecases.CallToolParams{
 			Name: "get_git_commit_history_with_details",
 			Arguments: map[string]interface{}{
 				"git_dir": "/tmp/nonexistent", // 存在しないパスでエラーを期待
@@ -195,11 +194,11 @@ func TestHandleGetCommitHistoryWithDetails_Normal(t *testing.T) {
 // TestAddPromptIntoServer_Normal はaddPromptIntoServerの正常系テスト
 func TestAddPromptIntoServer_Normal(t *testing.T) {
 	// Arrange
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Test Git Commit History Retriever",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
 	)
 
 	// Act
@@ -217,11 +216,11 @@ func TestAddPromptIntoServer_Normal(t *testing.T) {
 // TestAddPromptIntoServer_PromptHandler はプロンプトハンドラーの動作テスト
 func TestAddPromptIntoServer_PromptHandler(t *testing.T) {
 	// Arrange
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Test Git Commit History Retriever",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
 	)
 
 	// プロンプトを追加

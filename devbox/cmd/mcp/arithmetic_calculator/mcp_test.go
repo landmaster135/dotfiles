@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-
-	server "github.com/mark3labs/mcp-go/server"
 )
 
 func TestCreateArithCalcServer(t *testing.T) {
@@ -67,7 +65,7 @@ func TestSetTwoNumbersInputtingCalcServer(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// モックサーバーを作成
-			mockServer := server.NewMCPServer(
+			mockServer := mcpInfra.NewMCPServer(
 				"Mock Server",
 				"1.0.0",
 			)
@@ -95,10 +93,10 @@ func TestSetTwoNumbersInputtingCalcServer(t *testing.T) {
 // TestSetFileLineCountEvaluatorServer は SetFileLineCountEvaluatorServer 関数をテストします
 func TestSetFileLineCountEvaluatorServer(t *testing.T) {
 	// モックサーバーを作成
-	mockServer := server.NewMCPServer(
+	mockServer := mcpInfra.NewMCPServer(
 		"Test Server",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
+		mcpInfra.WithResourceCapabilities(true, true),
 	)
 
 	// テスト対象の関数を実行

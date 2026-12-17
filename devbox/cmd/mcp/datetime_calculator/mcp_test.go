@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 func TestHandleDatetimeCalc_Normal(t *testing.T) {
@@ -75,8 +75,8 @@ func TestHandleDatetimeCalc_Normal(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// MCPリクエストを作成
-			request := mcp.CallToolRequest{
-				Params: mcp.CallToolParams{
+			request := mcpInfraUsecases.CallToolRequest{
+				Params: mcpInfraUsecases.CallToolParams{
 					Name:      "datetime_calc",
 					Arguments: tt.request,
 				},
@@ -102,7 +102,7 @@ func TestHandleDatetimeCalc_Normal(t *testing.T) {
 				return
 			}
 
-			textContent, ok := result.Content[0].(mcp.TextContent)
+			textContent, ok := result.Content[0].(mcpInfraUsecases.TextContent)
 			if !ok {
 				t.Error("Result content is not TextContent")
 				return
@@ -143,8 +143,8 @@ func TestHandleDatetimeCalc_Error(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// MCPリクエストを作成
-			request := mcp.CallToolRequest{
-				Params: mcp.CallToolParams{
+			request := mcpInfraUsecases.CallToolRequest{
+				Params: mcpInfraUsecases.CallToolParams{
 					Name:      "datetime_calc",
 					Arguments: tt.request,
 				},

@@ -4,8 +4,7 @@ import (
 	"context"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 func TestNewPullRequestHandler(t *testing.T) {
@@ -56,7 +55,7 @@ func TestSetGitHubPullRequestServer(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// 実際のMCPサーバーを作成
-			s := server.NewMCPServer("test-server", "1.0.0")
+			s := mcpInfra.NewMCPServer("test-server", "1.0.0")
 
 			// テスト対象の関数を実行
 			result := setGitHubPullRequestServer(tc.token, s)
@@ -77,7 +76,7 @@ func TestPullRequestHandlerMethods(t *testing.T) {
 	handler := NewPullRequestHandler("test_token")
 
 	// リクエストの作成（最小限のパラメータ）
-	request := mcp.CallToolRequest{}
+	request := mcpInfraUsecases.CallToolRequest{}
 	request.Params.Name = "create_pull_request"
 	request.Params.Arguments = map[string]interface{}{
 		"owner": "test_user",

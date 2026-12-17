@@ -5,18 +5,19 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/duckduckgo_search/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 // #==============================================================#
 // ##          Handlers                                          ##
 // #==============================================================#
 
 // handleWebSearch はWeb検索のMCPハンドラーです
-func handleWebSearch(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleWebSearch(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	// 引数の取得
 	query, err := request.RequireString("query")
 	if err != nil {
@@ -33,11 +34,11 @@ func handleWebSearch(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 		return nil, fmt.Errorf("web検索に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleInstantSearch はInstant Answer検索のMCPハンドラーです
-func handleInstantSearch(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleInstantSearch(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	// 引数の取得
 	query, err := request.RequireString("query")
 	if err != nil {
@@ -51,20 +52,20 @@ func handleInstantSearch(ctx context.Context, request mcp.CallToolRequest) (*mcp
 		return nil, fmt.Errorf("instant answer検索に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt("system_prompt_01",
-		mcp.WithPromptDescription("This is a DuckDuckGo search engine prompt"),
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt("system_prompt_01",
+		mcpInfra.WithPromptDescription("This is a DuckDuckGo search engine prompt"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for DuckDuckGo search engine.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You use this DuckDuckGo search engine well for privacy-focused search results."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You use this DuckDuckGo search engine well for privacy-focused search results."),
 				},
 			},
 		}, nil
@@ -75,52 +76,52 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 // MCPサーバを構築する関数
 func BuildDuckDuckGoSearchServer() {
 	// サーバの作成
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"DuckDuckGo Search",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 
 	// Web検索ツールの定義
-	webSearchTool := mcp.NewTool("duckduckgo_web_search",
-		mcp.WithDescription("Performs a web search using DuckDuckGo search engine, focusing on privacy and unbiased results. "+
+	webSearchTool := mcpInfra.NewTool("duckduckgo_web_search",
+		mcpInfra.WithDescription("Performs a web search using DuckDuckGo search engine, focusing on privacy and unbiased results. "+
 			"Use this for general information gathering, news, articles, and online content when you need privacy-focused search results. "+
 			"Returns organic search results without tracking or personalization. "+
 			"Maximum 20 results per request."),
-		mcp.WithString("query",
-			mcp.Required(),
-			mcp.Description("Search query (any keywords you would use in DuckDuckGo search)"),
+		mcpInfra.WithString("query",
+			mcpInfra.Required(),
+			mcpInfra.Description("Search query (any keywords you would use in DuckDuckGo search)"),
 		),
-		mcp.WithNumber("count",
-			mcp.Description("Number of results (1-20, default 10)"),
+		mcpInfra.WithNumber("count",
+			mcpInfra.Description("Number of results (1-20, default 10)"),
 		),
 	)
 
 	// Instant Answer検索ツールの定義
-	instantSearchTool := mcp.NewTool("duckduckgo_instant_search",
-		mcp.WithDescription("Performs an instant answer search using DuckDuckGo's Instant Answer API. "+
+	instantSearchTool := mcpInfra.NewTool("duckduckgo_instant_search",
+		mcpInfra.WithDescription("Performs an instant answer search using DuckDuckGo's Instant Answer API. "+
 			"Best for quick facts, definitions, calculations, and direct answers. "+
 			"Returns structured information including abstracts, definitions, and related topics. "+
 			"Use this when you need immediate factual information rather than web page results."),
-		mcp.WithString("query",
-			mcp.Required(),
-			mcp.Description("Search query for instant answers (e.g., 'weather Tokyo', 'what is Python', '2+2')"),
+		mcpInfra.WithString("query",
+			mcpInfra.Required(),
+			mcpInfra.Description("Search query for instant answers (e.g., 'weather Tokyo', 'what is Python', '2+2')"),
 		),
 	)
 
 	// Web検索ツールのハンドラ
-	s.AddTool(webSearchTool, handleWebSearch)
+	mcpInfra.AddTool(s, webSearchTool, handleWebSearch)
 
 	// Instant Answer検索ツールのハンドラ
-	s.AddTool(instantSearchTool, handleInstantSearch)
+	mcpInfra.AddTool(s, instantSearchTool, handleInstantSearch)
 
 	// プロンプト
 	s = addPromptIntoServer(s)
 
 	// サーバの起動
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
 		os.Exit(1)
 	}

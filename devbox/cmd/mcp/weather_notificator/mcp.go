@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	config "github.com/landmaster135/devbox/internal/weather_notificator/config"
 	usecases "github.com/landmaster135/devbox/internal/weather_notificator/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 // #==============================================================#
 // ##          Environment Provider Interface                   ##
@@ -53,7 +54,7 @@ func createConfigFromEnv(envProvider EnvironmentProvider, city string, maxDays i
 // #==============================================================#
 
 // handleSendWeatherNotification は天気通知を送信するハンドラー
-func handleSendWeatherNotification(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleSendWeatherNotification(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	// パラメータを取得
 	city, err := request.RequireString("city")
 	if err != nil {
@@ -86,7 +87,7 @@ func handleSendWeatherNotification(ctx context.Context, request mcp.CallToolRequ
 	// 成功メッセージを作成
 	result := fmt.Sprintf("✅ %sの%d日間天気予報をDiscordに送信しました", cfg.City, cfg.MaxDays)
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // #==============================================================#
@@ -94,39 +95,39 @@ func handleSendWeatherNotification(ctx context.Context, request mcp.CallToolRequ
 // #==============================================================#
 
 // setWeatherNotificatorServer は天気通知ツールを提供するMCPサーバを設定します
-func setWeatherNotificatorServer(s *server.MCPServer) *server.MCPServer {
-	tool := mcp.NewTool(
+func setWeatherNotificatorServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	tool := mcpInfra.NewTool(
 		"send_weather_notification",
-		mcp.WithDescription("Send weather forecast notification to Discord for specified city"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Send weather forecast notification to Discord for specified city"),
+		mcpInfra.WithString(
 			"city",
-			mcp.Required(),
-			mcp.Description("City name (e.g., Tokyo, Osaka, New York)"),
+			mcpInfra.Required(),
+			mcpInfra.Description("City name (e.g., Tokyo, Osaka, New York)"),
 		),
-		mcp.WithNumber(
+		mcpInfra.WithNumber(
 			"max_days",
-			mcp.Required(),
-			mcp.Description("Maximum number of days for forecast (1-5 days)"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Maximum number of days for forecast (1-5 days)"),
 		),
 	)
-	s.AddTool(tool, handleSendWeatherNotification)
+	mcpInfra.AddTool(s, tool, handleSendWeatherNotification)
 
 	return s
 }
 
 // addPromptIntoServer はプロンプトをサーバーに追加します
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt(
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt(
 		"weather_notification_prompt",
-		mcp.WithPromptDescription("This is a weather notification prompt"),
+		mcpInfra.WithPromptDescription("This is a weather notification prompt"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for weather notification.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You can use this tool to send weather forecast notifications to Discord. The tool requires OPENWEATHER_API_KEY and DISCORD_WEBHOOK_URL environment variables to be set."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You can use this tool to send weather forecast notifications to Discord. The tool requires OPENWEATHER_API_KEY and DISCORD_WEBHOOK_URL environment variables to be set."),
 				},
 			},
 		}, nil
@@ -135,13 +136,13 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 }
 
 // createWeatherNotificatorServer は天気通知MCPサーバーを作成します
-func createWeatherNotificatorServer() *server.MCPServer {
-	s := server.NewMCPServer(
+func createWeatherNotificatorServer() *mcpInfraUsecases.MCPServer {
+	s := mcpInfra.NewMCPServer(
 		"Weather Notificator",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 	s = setWeatherNotificatorServer(s)
 	s = addPromptIntoServer(s)
@@ -151,7 +152,7 @@ func createWeatherNotificatorServer() *server.MCPServer {
 // BuildWeatherNotificatorServer は天気通知MCPサーバーを構築して実行します
 func BuildWeatherNotificatorServer() {
 	s := createWeatherNotificatorServer()
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

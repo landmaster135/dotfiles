@@ -4,8 +4,7 @@ import (
 	"context"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // TestSetGitHubRepositoryServer はSetGitHubRepositoryServer関数をテストする
@@ -28,7 +27,7 @@ func TestSetGitHubRepositoryServer(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// 実際のMCPサーバーを作成
-			s := server.NewMCPServer("test-server", "1.0.0")
+			s := mcpInfra.NewMCPServer("test-server", "1.0.0")
 
 			// テスト対象の関数を実行
 			result := setGitHubRepositoryServer(tc.token, s)
@@ -86,7 +85,7 @@ func TestHandleToGetUserRepositories(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := mcp.CallToolRequest{}
+			request := mcpInfraUsecases.CallToolRequest{}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "get_user_repositories"
 			request.Params.Arguments = tc.arguments
@@ -158,7 +157,7 @@ func TestHandleToGetFileContents(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := mcp.CallToolRequest{}
+			request := mcpInfraUsecases.CallToolRequest{}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "get_file_contents"
 			request.Params.Arguments = tc.arguments
@@ -229,7 +228,7 @@ func TestHandleToListCommits(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := mcp.CallToolRequest{}
+			request := mcpInfraUsecases.CallToolRequest{}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "list_commits"
 			request.Params.Arguments = tc.arguments

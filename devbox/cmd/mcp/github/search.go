@@ -4,10 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/github/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 type GithubHandler struct {
@@ -21,7 +20,7 @@ func NewGithubHandler(token string) *GithubHandler {
 }
 
 // handleToSearchCode はGitHub全体でコードを検索して、結果をJSON形式で返します
-func (h *GithubHandler) handleToSearchCode(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *GithubHandler) handleToSearchCode(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	query, err := request.RequireString("query")
 	if err != nil {
 		return nil, err
@@ -45,25 +44,25 @@ func (h *GithubHandler) handleToSearchCode(ctx context.Context, request mcp.Call
 }
 
 // setGitHubGlobalServer は受け取ったMCPサーバにGitHubグローバル検索用のツールを付与して、そのMCPサーバを返します。
-func setGitHubGlobalServer(token string, s *server.MCPServer) *server.MCPServer {
+func setGitHubGlobalServer(token string, s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 	// ツール1: コード検索
-	searchCodeTool := mcp.NewTool("search_code",
-		mcp.WithDescription("Search for code across GitHub repositories"),
-		mcp.WithString("query",
-			mcp.Required(),
-			mcp.Description("Search query. For example: 'addClass in:file language:js repo:jquery/jquery'"),
+	searchCodeTool := mcpInfra.NewTool("search_code",
+		mcpInfra.WithDescription("Search for code across GitHub repositories"),
+		mcpInfra.WithString("query",
+			mcpInfra.Required(),
+			mcpInfra.Description("Search query. For example: 'addClass in:file language:js repo:jquery/jquery'"),
 		),
-		mcp.WithNumber("page",
-			mcp.Description("Page number (default: 1)"),
+		mcpInfra.WithNumber("page",
+			mcpInfra.Description("Page number (default: 1)"),
 		),
-		mcp.WithNumber("per_page",
-			mcp.Description("Results per page (default: 30, max: 100)"),
+		mcpInfra.WithNumber("per_page",
+			mcpInfra.Description("Results per page (default: 30, max: 100)"),
 		),
 	)
 
 	// トークンを使用したハンドラーを作成
 	h := NewGithubHandler(token)
-	s.AddTool(searchCodeTool, h.handleToSearchCode)
+	mcpInfra.AddTool(s, searchCodeTool, h.handleToSearchCode)
 
 	return s
 }

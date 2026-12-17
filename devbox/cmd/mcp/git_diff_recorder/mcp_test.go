@@ -7,19 +7,18 @@ import (
 	"strings"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	"github.com/landmaster135/devbox/internal/git_diff_recorder/config"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // createMockCallToolRequest は実際のCallToolRequestを作成する
-func createMockCallToolRequest(arguments map[string]interface{}) mcp.CallToolRequest {
-	return mcp.CallToolRequest{
-		Request: mcp.Request{
+func createMockCallToolRequest(arguments map[string]interface{}) mcpInfraUsecases.CallToolRequest {
+	return mcpInfraUsecases.CallToolRequest{
+		Request: mcpInfraUsecases.Request{
 			Method: "tools/call",
 		},
-		Params: mcp.CallToolParams{
+		Params: mcpInfraUsecases.CallToolParams{
 			Name:      "get_git_diff",
 			Arguments: arguments,
 		},
@@ -156,10 +155,10 @@ func TestHandleGetGitDiff_InvalidGitDir(t *testing.T) {
 // TestAddPromptIntoServer_Normal はaddPromptIntoServer関数の正常系テスト
 func TestAddPromptIntoServer_Normal(t *testing.T) {
 	// Arrange
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Test Server",
 		"1.0.0",
-		server.WithPromptCapabilities(true),
+		mcpInfra.WithPromptCapabilities(true),
 	)
 
 	// Act
@@ -181,10 +180,10 @@ func TestAddPromptIntoServer_Normal(t *testing.T) {
 // TestAddPromptIntoServer_PromptHandler はaddPromptIntoServer関数のプロンプトハンドラーテスト
 func TestAddPromptIntoServer_PromptHandler(t *testing.T) {
 	// Arrange
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Test Server",
 		"1.0.0",
-		server.WithPromptCapabilities(true),
+		mcpInfra.WithPromptCapabilities(true),
 	)
 
 	// Act

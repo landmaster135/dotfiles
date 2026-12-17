@@ -6,14 +6,15 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	"github.com/landmaster135/devbox/internal/shell/domain"
 	usecases "github.com/landmaster135/devbox/internal/shell/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
-func handleShellExecute(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+
+func handleShellExecute(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	command, err := requireStringSlice(request, "command")
 	if err != nil {
 		return nil, err
@@ -77,10 +78,10 @@ func handleShellExecute(ctx context.Context, request mcp.CallToolRequest) (*mcp.
 		return nil, fmt.Errorf("結果のシリアライズに失敗しました: %w", err)
 	}
 
-	return mcp.NewToolResultText(string(payload)), nil
+	return mcpInfra.NewToolResultText(string(payload)), nil
 }
 
-func handleListDenied(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleListDenied(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	service := usecases.NewShellService()
 	commands := service.ListDeniedCommands()
 
@@ -92,10 +93,10 @@ func handleListDenied(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(string(data)), nil
+	return mcpInfra.NewToolResultText(string(data)), nil
 }
 
-func requireStringSlice(request mcp.CallToolRequest, key string) ([]string, error) {
+func requireStringSlice(request mcpInfraUsecases.CallToolRequest, key string) ([]string, error) {
 	raw, ok := request.GetArguments()[key]
 	if !ok {
 		return nil, fmt.Errorf("%sは必須です", key)
@@ -115,7 +116,7 @@ func requireStringSlice(request mcp.CallToolRequest, key string) ([]string, erro
 	return values, nil
 }
 
-func getEnvMap(request mcp.CallToolRequest, key string) (map[string]string, error) {
+func getEnvMap(request mcpInfraUsecases.CallToolRequest, key string) (map[string]string, error) {
 	raw, ok := request.GetArguments()[key]
 	if !ok {
 		return nil, nil
@@ -131,17 +132,17 @@ func getEnvMap(request mcp.CallToolRequest, key string) (map[string]string, erro
 	return result, nil
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt("shell_prompt",
-		mcp.WithPromptDescription("Guardrails for shell operations"),
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt("shell_prompt",
+		mcpInfra.WithPromptDescription("Guardrails for shell operations"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for the shell executor.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("Use shell_execute responsibly. Favor read-only commands unless escalation is justified."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("Use shell_execute responsibly. Favor read-only commands unless escalation is justified."),
 				},
 			},
 		}, nil
@@ -149,58 +150,58 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 	return s
 }
 
-func setShellTools(s *server.MCPServer) *server.MCPServer {
-	executeTool := mcp.NewTool("execute",
-		mcp.WithDescription("Codex CLIのshellツール互換エクゼキュータ。command配列をそのままexecvpに渡して実行します。"),
-		mcp.WithArray("command",
-			mcp.Required(),
-			mcp.Description("execvpに渡すコマンドの配列"),
+func setShellTools(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	executeTool := mcpInfra.NewTool("execute",
+		mcpInfra.WithDescription("Codex CLIのshellツール互換エクゼキュータ。command配列をそのままexecvpに渡して実行します。"),
+		mcpInfra.WithArray("command",
+			mcpInfra.Required(),
+			mcpInfra.Description("execvpに渡すコマンドの配列"),
 		),
-		mcp.WithString("workdir",
-			mcp.Description("作業ディレクトリ。未指定時はbase_dirもしくはカレントディレクトリ"),
+		mcpInfra.WithString("workdir",
+			mcpInfra.Description("作業ディレクトリ。未指定時はbase_dirもしくはカレントディレクトリ"),
 		),
-		mcp.WithString("base_dir",
-			mcp.Description("ベースディレクトリ。未指定時は環境変数SHELL_BASE_DIRECTORYまたはカレント"),
+		mcpInfra.WithString("base_dir",
+			mcpInfra.Description("ベースディレクトリ。未指定時は環境変数SHELL_BASE_DIRECTORYまたはカレント"),
 		),
-		mcp.WithNumber("timeout_ms",
-			mcp.Description("ミリ秒単位のタイムアウト。0の場合は60秒"),
+		mcpInfra.WithNumber("timeout_ms",
+			mcpInfra.Description("ミリ秒単位のタイムアウト。0の場合は60秒"),
 		),
-		mcp.WithNumber("timeout",
-			mcp.Description("timeout_msのエイリアス"),
+		mcpInfra.WithNumber("timeout",
+			mcpInfra.Description("timeout_msのエイリアス"),
 		),
-		mcp.WithObject("env",
-			mcp.Description("KEY:VALUE形式の環境変数マップ"),
+		mcpInfra.WithObject("env",
+			mcpInfra.Description("KEY:VALUE形式の環境変数マップ"),
 		),
-		mcp.WithString("sandbox_permissions",
-			mcp.Description("use_defaultまたはrequire_escalated"),
+		mcpInfra.WithString("sandbox_permissions",
+			mcpInfra.Description("use_defaultまたはrequire_escalated"),
 		),
-		mcp.WithString("justification",
-			mcp.Description("sandbox_permissions: require_escalated を設定した時の理由"),
+		mcpInfra.WithString("justification",
+			mcpInfra.Description("sandbox_permissions: require_escalated を設定した時の理由"),
 		),
 	)
-	s.AddTool(executeTool, handleShellExecute)
+	mcpInfra.AddTool(s, executeTool, handleShellExecute)
 
-	deniedTool := mcp.NewTool("list_denied_commands",
-		mcp.WithDescription("defaultDeniedCommandsに登録されている危険コマンド一覧を返します"),
+	deniedTool := mcpInfra.NewTool("list_denied_commands",
+		mcpInfra.WithDescription("defaultDeniedCommandsに登録されている危険コマンド一覧を返します"),
 	)
-	s.AddTool(deniedTool, handleListDenied)
+	mcpInfra.AddTool(s, deniedTool, handleListDenied)
 
 	return s
 }
 
 func BuildShellServer() {
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Shell CLI Server",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 
 	s = setShellTools(s)
 	s = addPromptIntoServer(s)
 
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
 	}
 }

@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/sequential_thinking/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 const (
 	version = "0.2.0"
@@ -17,7 +18,7 @@ const (
 // #==============================================================#
 // ##          Handlers                                          ##
 // #==============================================================#
-func handleSequentialThinking(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleSequentialThinking(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	args := request.GetArguments()
 
 	// SequentialThinkingServiceを初期化
@@ -27,23 +28,23 @@ func handleSequentialThinking(ctx context.Context, request mcp.CallToolRequest) 
 		return nil, fmt.Errorf("シーケンシャルシンキング処理に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // #==============================================================#
 // ##          Servers                                           ##
 // #==============================================================#
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt("system_prompt_01",
-		mcp.WithPromptDescription("This is a prompt for the sequential thinking."),
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt("system_prompt_01",
+		mcpInfra.WithPromptDescription("This is a prompt for the sequential thinking."),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for the sequential thinking.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You use this great sequential thinking well."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You use this great sequential thinking well."),
 				},
 			},
 		}, nil
@@ -51,19 +52,19 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 	return s
 }
 
-func createSequentialThinkingServer() *server.MCPServer {
+func createSequentialThinkingServer() *mcpInfraUsecases.MCPServer {
 	// MCPサーバーを作成
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Sequential Thinking Server",
 		version,
-		server.WithResourceCapabilities(false, false),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(false, false),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 
 	// ツール: シーケンシャルシンキング
-	sequentialThinkingTool := mcp.NewTool("sequentialthinking",
-		mcp.WithDescription(`A detailed tool for dynamic and reflective problem-solving through thoughts.
+	sequentialThinkingTool := mcpInfra.NewTool("sequentialthinking",
+		mcpInfra.WithDescription(`A detailed tool for dynamic and reflective problem-solving through thoughts.
 This tool helps analyze problems through a flexible thinking process that can adapt and evolve.
 Each thought can build on, question, or revise previous insights as understanding deepens.
 
@@ -117,44 +118,44 @@ You should:
 9. Repeat the process until satisfied with the solution
 10. Provide a single, ideally correct answer as the final output
 11. Only set next_thought_needed to false when truly done and a satisfactory answer is reached`),
-		mcp.WithString("thought",
-			mcp.Required(),
-			mcp.Description("Your current thinking step"),
+		mcpInfra.WithString("thought",
+			mcpInfra.Required(),
+			mcpInfra.Description("Your current thinking step"),
 		),
-		mcp.WithBoolean("nextThoughtNeeded",
-			mcp.Required(),
-			mcp.Description("Whether another thought step is needed"),
+		mcpInfra.WithBoolean("nextThoughtNeeded",
+			mcpInfra.Required(),
+			mcpInfra.Description("Whether another thought step is needed"),
 		),
-		mcp.WithNumber("thoughtNumber",
-			mcp.Required(),
-			mcp.Description("Current thought number"),
-			mcp.Min(1),
+		mcpInfra.WithNumber("thoughtNumber",
+			mcpInfra.Required(),
+			mcpInfra.Description("Current thought number"),
+			mcpInfra.Min(1),
 		),
-		mcp.WithNumber("totalThoughts",
-			mcp.Required(),
-			mcp.Description("Estimated total thoughts needed"),
-			mcp.Min(1),
+		mcpInfra.WithNumber("totalThoughts",
+			mcpInfra.Required(),
+			mcpInfra.Description("Estimated total thoughts needed"),
+			mcpInfra.Min(1),
 		),
-		mcp.WithBoolean("isRevision",
-			mcp.Description("Whether this revises previous thinking"),
+		mcpInfra.WithBoolean("isRevision",
+			mcpInfra.Description("Whether this revises previous thinking"),
 		),
-		mcp.WithNumber("revisesThought",
-			mcp.Description("Which thought is being reconsidered"),
-			mcp.Min(1),
+		mcpInfra.WithNumber("revisesThought",
+			mcpInfra.Description("Which thought is being reconsidered"),
+			mcpInfra.Min(1),
 		),
-		mcp.WithNumber("branchFromThought",
-			mcp.Description("Branching point thought number"),
-			mcp.Min(1),
+		mcpInfra.WithNumber("branchFromThought",
+			mcpInfra.Description("Branching point thought number"),
+			mcpInfra.Min(1),
 		),
-		mcp.WithString("branchId",
-			mcp.Description("Branch identifier"),
+		mcpInfra.WithString("branchId",
+			mcpInfra.Description("Branch identifier"),
 		),
-		mcp.WithBoolean("needsMoreThoughts",
-			mcp.Description("If more thoughts are needed"),
+		mcpInfra.WithBoolean("needsMoreThoughts",
+			mcpInfra.Description("If more thoughts are needed"),
 		),
 	)
 
-	s.AddTool(sequentialThinkingTool, handleSequentialThinking)
+	mcpInfra.AddTool(s, sequentialThinkingTool, handleSequentialThinking)
 
 	// プロンプト
 	s = addPromptIntoServer(s)
@@ -166,7 +167,7 @@ func BuildSequentialThinkingServer() {
 	s := createSequentialThinkingServer()
 
 	// サーバーを起動
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

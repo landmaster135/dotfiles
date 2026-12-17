@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/datetime_calculator/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
-func handleDatetimeCalc(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+
+func handleDatetimeCalc(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	op, err := request.RequireString("operation")
 	if err != nil {
 		return nil, err
@@ -83,10 +84,10 @@ func handleDatetimeCalc(ctx context.Context, request mcp.CallToolRequest) (*mcp.
 		return nil, fmt.Errorf("日時計算に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
-func handleTimeUnitSum(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleTimeUnitSum(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	numbers, err := request.RequireFloatSlice("numbers")
 	if err != nil {
 		return nil, err
@@ -109,10 +110,10 @@ func handleTimeUnitSum(ctx context.Context, request mcp.CallToolRequest) (*mcp.C
 		return nil, fmt.Errorf("時間単位合計計算に失敗しました: %v", err)
 	}
 
-	return mcp.FormatNumberResult(result), nil
+	return mcpInfra.FormatNumberResult(result), nil
 }
 
-func handleTimeExtractionFromSentence(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleTimeExtractionFromSentence(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	filePath := request.GetString("file_path", "")
 	textInput := request.GetString("text_input", "")
 	outputUnit, err := request.RequireString("output_unit")
@@ -127,20 +128,20 @@ func handleTimeExtractionFromSentence(ctx context.Context, request mcp.CallToolR
 		return nil, fmt.Errorf("時間抽出に失敗しました: %v", err)
 	}
 
-	return mcp.FormatNumberResult(result), nil
+	return mcpInfra.FormatNumberResult(result), nil
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt("system_prompt_01",
-		mcp.WithPromptDescription("This is a datetime calculator prompt"),
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt("system_prompt_01",
+		mcpInfra.WithPromptDescription("This is a datetime calculator prompt"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for datetime calculator.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You use this accurate calculator well."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You use this accurate calculator well."),
 				},
 			},
 		}, nil
@@ -149,112 +150,112 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 }
 
 func BuildTimeCalculatorServer() {
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Time Calculator",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 
-	datetimeCalcTool := mcp.NewTool("datetime_calc",
-		mcp.WithDescription("Perform basic time calculations"),
-		mcp.WithString("operation",
-			mcp.Required(),
-			mcp.Description("The operation to calculate datetime"),
-			mcp.Enum("add", "subtract"),
+	datetimeCalcTool := mcpInfra.NewTool("datetime_calc",
+		mcpInfra.WithDescription("Perform basic time calculations"),
+		mcpInfra.WithString("operation",
+			mcpInfra.Required(),
+			mcpInfra.Description("The operation to calculate datetime"),
+			mcpInfra.Enum("add", "subtract"),
 		),
-		mcp.WithNumber("year_1",
-			mcp.Required(),
-			mcp.Description("Year of first datetime"),
+		mcpInfra.WithNumber("year_1",
+			mcpInfra.Required(),
+			mcpInfra.Description("Year of first datetime"),
 		),
-		mcp.WithNumber("month_1",
-			mcp.Required(),
-			mcp.Description("Month of first datetime"),
+		mcpInfra.WithNumber("month_1",
+			mcpInfra.Required(),
+			mcpInfra.Description("Month of first datetime"),
 		),
-		mcp.WithNumber("day_1",
-			mcp.Required(),
-			mcp.Description("Day of first datetime"),
+		mcpInfra.WithNumber("day_1",
+			mcpInfra.Required(),
+			mcpInfra.Description("Day of first datetime"),
 		),
-		mcp.WithNumber("hour_1",
-			mcp.Required(),
-			mcp.Description("Hour of first datetime"),
+		mcpInfra.WithNumber("hour_1",
+			mcpInfra.Required(),
+			mcpInfra.Description("Hour of first datetime"),
 		),
-		mcp.WithNumber("minute_1",
-			mcp.Required(),
-			mcp.Description("Minute of first datetime"),
+		mcpInfra.WithNumber("minute_1",
+			mcpInfra.Required(),
+			mcpInfra.Description("Minute of first datetime"),
 		),
-		mcp.WithNumber("second_1",
-			mcp.Required(),
-			mcp.Description("Second of first datetime"),
+		mcpInfra.WithNumber("second_1",
+			mcpInfra.Required(),
+			mcpInfra.Description("Second of first datetime"),
 		),
-		mcp.WithNumber("duration_of_year",
-			mcp.Required(),
-			mcp.Description("Duration of year"),
+		mcpInfra.WithNumber("duration_of_year",
+			mcpInfra.Required(),
+			mcpInfra.Description("Duration of year"),
 		),
-		mcp.WithNumber("duration_of_month",
-			mcp.Required(),
-			mcp.Description("Duration of month"),
+		mcpInfra.WithNumber("duration_of_month",
+			mcpInfra.Required(),
+			mcpInfra.Description("Duration of month"),
 		),
-		mcp.WithNumber("duration_of_day",
-			mcp.Required(),
-			mcp.Description("Duration of day"),
+		mcpInfra.WithNumber("duration_of_day",
+			mcpInfra.Required(),
+			mcpInfra.Description("Duration of day"),
 		),
-		mcp.WithNumber("duration_of_hour",
-			mcp.Required(),
-			mcp.Description("Duration of hour"),
+		mcpInfra.WithNumber("duration_of_hour",
+			mcpInfra.Required(),
+			mcpInfra.Description("Duration of hour"),
 		),
-		mcp.WithNumber("duration_of_minute",
-			mcp.Required(),
-			mcp.Description("Duration of minute"),
+		mcpInfra.WithNumber("duration_of_minute",
+			mcpInfra.Required(),
+			mcpInfra.Description("Duration of minute"),
 		),
-		mcp.WithNumber("duration_of_second",
-			mcp.Required(),
-			mcp.Description("Duration of second"),
+		mcpInfra.WithNumber("duration_of_second",
+			mcpInfra.Required(),
+			mcpInfra.Description("Duration of second"),
 		),
 	)
-	s.AddTool(datetimeCalcTool, handleDatetimeCalc)
+	mcpInfra.AddTool(s, datetimeCalcTool, handleDatetimeCalc)
 
-	timeUnitSumTool := mcp.NewTool("time_unit_sum",
-		mcp.WithDescription("Calculate sum of time values with unit conversion"),
-		mcp.WithArray("numbers",
-			mcp.Required(),
-			mcp.Description("Array of numbers to sum"),
+	timeUnitSumTool := mcpInfra.NewTool("time_unit_sum",
+		mcpInfra.WithDescription("Calculate sum of time values with unit conversion"),
+		mcpInfra.WithArray("numbers",
+			mcpInfra.Required(),
+			mcpInfra.Description("Array of numbers to sum"),
 		),
-		mcp.WithString("input_unit",
-			mcp.Required(),
-			mcp.Description("Input time unit"),
-			mcp.Enum("year", "month", "day", "hour", "minute", "second"),
+		mcpInfra.WithString("input_unit",
+			mcpInfra.Required(),
+			mcpInfra.Description("Input time unit"),
+			mcpInfra.Enum("year", "month", "day", "hour", "minute", "second"),
 		),
-		mcp.WithString("output_unit",
-			mcp.Required(),
-			mcp.Description("Output time unit"),
-			mcp.Enum("year", "month", "day", "hour", "minute", "second"),
+		mcpInfra.WithString("output_unit",
+			mcpInfra.Required(),
+			mcpInfra.Description("Output time unit"),
+			mcpInfra.Enum("year", "month", "day", "hour", "minute", "second"),
 		),
 	)
-	s.AddTool(timeUnitSumTool, handleTimeUnitSum)
+	mcpInfra.AddTool(s, timeUnitSumTool, handleTimeUnitSum)
 
 	// 新しいtime_extraction_from_sentenceツール
-	timeExtractionTool := mcp.NewTool("time_extraction_from_sentence",
-		mcp.WithDescription("Extract time values from text or file content"),
-		mcp.WithString("file_path",
-			mcp.Description("Absolute path to file (.md or .txt format)"),
+	timeExtractionTool := mcpInfra.NewTool("time_extraction_from_sentence",
+		mcpInfra.WithDescription("Extract time values from text or file content"),
+		mcpInfra.WithString("file_path",
+			mcpInfra.Description("Absolute path to file (.md or .txt format)"),
 		),
-		mcp.WithString("text_input",
-			mcp.Description("Text input to extract time from"),
+		mcpInfra.WithString("text_input",
+			mcpInfra.Description("Text input to extract time from"),
 		),
-		mcp.WithString("output_unit",
-			mcp.Required(),
-			mcp.Description("Output time unit"),
-			mcp.Enum("year", "month", "day", "hour", "minute", "second"),
+		mcpInfra.WithString("output_unit",
+			mcpInfra.Required(),
+			mcpInfra.Description("Output time unit"),
+			mcpInfra.Enum("year", "month", "day", "hour", "minute", "second"),
 		),
 	)
-	s.AddTool(timeExtractionTool, handleTimeExtractionFromSentence)
+	mcpInfra.AddTool(s, timeExtractionTool, handleTimeExtractionFromSentence)
 
 	// プロンプト
 	s = addPromptIntoServer(s)
 
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

@@ -5,55 +5,56 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	"github.com/landmaster135/devbox/internal/persona_extraction/domain"
 	usecases "github.com/landmaster135/devbox/internal/persona_extraction/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 const toolVersion = "0.1.0"
 
-func handlePersonaExtraction(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handlePersonaExtraction(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	svc := usecases.NewPersonaService()
 	result, err := svc.HandleExtraction(request.GetArguments())
 	if err != nil {
 		return nil, err
 	}
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
-func createPersonaTool() mcp.Tool {
-	return mcp.NewTool(
+func createPersonaTool() mcpInfraUsecases.Tool {
+	return mcpInfra.NewTool(
 		"extract_personas",
-		mcp.WithDescription("キャラクターごとのペルソナ情報を構造化し、要約を生成します"),
-		mcp.WithString(
+		mcpInfra.WithDescription("キャラクターごとのペルソナ情報を構造化し、要約を生成します"),
+		mcpInfra.WithString(
 			"context",
-			mcp.Description("シナリオや作品の背景メモ"),
+			mcpInfra.Description("シナリオや作品の背景メモ"),
 		),
-		mcp.WithArray(
+		mcpInfra.WithArray(
 			"characters",
-			mcp.Required(),
-			mcp.Description("1人以上のキャラクター設定を含む配列"),
-			mcp.Items(domain.PersonaJSONSchema()),
+			mcpInfra.Required(),
+			mcpInfra.Description("1人以上のキャラクター設定を含む配列"),
+			mcpInfra.Items(domain.PersonaJSONSchema()),
 		),
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithIdempotentHintAnnotation(true),
+		mcpInfra.WithReadOnlyHintAnnotation(true),
+		mcpInfra.WithIdempotentHintAnnotation(true),
 	)
 }
 
 func BuildPersonaExtractionServer() {
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Persona Extraction",
 		toolVersion,
-		server.WithResourceCapabilities(false, false),
-		server.WithPromptCapabilities(false),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(false, false),
+		mcpInfra.WithPromptCapabilities(false),
+		mcpInfra.WithLogging(),
 	)
 
-	s.AddTool(createPersonaTool(), handlePersonaExtraction)
+	mcpInfra.AddTool(s, createPersonaTool(), handlePersonaExtraction)
 
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Fprintf(os.Stderr, "persona extraction server error: %v\n", err)
 	}
 }

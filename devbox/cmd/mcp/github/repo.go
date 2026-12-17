@@ -3,14 +3,13 @@ package github
 import (
 	"context"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/github/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // handleToListCommits はリポジトリのコミット一覧を取得して、結果をJSON形式で返します
-func (c *GitHubClient) handleToListCommits(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (c *GitHubClient) handleToListCommits(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -34,7 +33,7 @@ func (c *GitHubClient) handleToListCommits(ctx context.Context, request mcp.Call
 }
 
 // handleToSearchRepositories はGitHubリポジトリを検索して、結果をJSON形式で返します
-func (c *GitHubClient) handleToSearchRepositories(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (c *GitHubClient) handleToSearchRepositories(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	query, err := request.RequireString("query")
 	if err != nil {
 		return nil, err
@@ -53,7 +52,7 @@ func (c *GitHubClient) handleToSearchRepositories(ctx context.Context, request m
 }
 
 // handleToGetUserRepositories はユーザーのリポジトリ一覧を取得して、結果をJSON形式で返します
-func (c *GitHubClient) handleToGetUserRepositories(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (c *GitHubClient) handleToGetUserRepositories(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	username, err := request.RequireString("username")
 	if err != nil {
 		return nil, err
@@ -77,7 +76,7 @@ func (c *GitHubClient) handleToGetUserRepositories(ctx context.Context, request 
 }
 
 // handleToGetFileContents はリポジトリからファイルの内容を取得して、結果をJSON形式で返します
-func (c *GitHubClient) handleToGetFileContents(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (c *GitHubClient) handleToGetFileContents(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -103,97 +102,97 @@ func (c *GitHubClient) handleToGetFileContents(ctx context.Context, request mcp.
 }
 
 // setGitHubRepositoryServer は受け取ったMCPサーバにGitHubリポジトリ用のツールを付与して、そのMCPサーバを返します。
-func setGitHubRepositoryServer(token string, s *server.MCPServer) *server.MCPServer {
+func setGitHubRepositoryServer(token string, s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 	// GitHubクライアントを初期化
 	client := NewGitHubClient(token)
 
 	// ツール1: リポジトリ検索
-	searchRepositoriesTool := mcp.NewTool("search_repositories",
-		mcp.WithDescription("Search for GitHub repositories"),
-		mcp.WithString("query",
-			mcp.Required(),
-			mcp.Description("Search query"),
+	searchRepositoriesTool := mcpInfra.NewTool("search_repositories",
+		mcpInfra.WithDescription("Search for GitHub repositories"),
+		mcpInfra.WithString("query",
+			mcpInfra.Required(),
+			mcpInfra.Description("Search query"),
 		),
-		mcp.WithNumber("page",
-			mcp.Description("Page number (default: 1)"),
+		mcpInfra.WithNumber("page",
+			mcpInfra.Description("Page number (default: 1)"),
 		),
-		mcp.WithNumber("per_page",
-			mcp.Description("Results per page (default: 30, max: 100)"),
+		mcpInfra.WithNumber("per_page",
+			mcpInfra.Description("Results per page (default: 30, max: 100)"),
 		),
 	)
-	s.AddTool(searchRepositoriesTool, client.handleToSearchRepositories)
+	mcpInfra.AddTool(s, searchRepositoriesTool, client.handleToSearchRepositories)
 
 	// ツール2: ユーザーリポジトリの検索
-	getUserRepositoriesTool := mcp.NewTool("get_user_repositories",
-		mcp.WithDescription("Get repositories for a specific GitHub user"),
-		mcp.WithString("username",
-			mcp.Required(),
-			mcp.Description("GitHub username"),
+	getUserRepositoriesTool := mcpInfra.NewTool("get_user_repositories",
+		mcpInfra.WithDescription("Get repositories for a specific GitHub user"),
+		mcpInfra.WithString("username",
+			mcpInfra.Required(),
+			mcpInfra.Description("GitHub username"),
 		),
-		mcp.WithNumber("per_page",
-			mcp.Description("Results per page (default: 30, max: 100)"),
+		mcpInfra.WithNumber("per_page",
+			mcpInfra.Description("Results per page (default: 30, max: 100)"),
 		),
-		mcp.WithNumber("page",
-			mcp.Description("Page number (default: 1)"),
+		mcpInfra.WithNumber("page",
+			mcpInfra.Description("Page number (default: 1)"),
 		),
-		mcp.WithString("sort",
-			mcp.Description("Sort field: created, updated, pushed, full_name (default: full_name)"),
-			mcp.Enum("created", "updated", "pushed", "full_name"),
+		mcpInfra.WithString("sort",
+			mcpInfra.Description("Sort field: created, updated, pushed, full_name (default: full_name)"),
+			mcpInfra.Enum("created", "updated", "pushed", "full_name"),
 		),
-		mcp.WithString("direction",
-			mcp.Description("Sort direction: asc or desc (default: desc)"),
-			mcp.Enum("asc", "desc"),
+		mcpInfra.WithString("direction",
+			mcpInfra.Description("Sort direction: asc or desc (default: desc)"),
+			mcpInfra.Enum("asc", "desc"),
 		),
-		mcp.WithString("type",
-			mcp.Description("Type of repositories to include: all, owner, member, public, private (default: all)"),
-			mcp.Enum("all", "owner", "member", "public", "private"),
+		mcpInfra.WithString("type",
+			mcpInfra.Description("Type of repositories to include: all, owner, member, public, private (default: all)"),
+			mcpInfra.Enum("all", "owner", "member", "public", "private"),
 		),
 	)
-	s.AddTool(getUserRepositoriesTool, client.handleToGetUserRepositories)
+	mcpInfra.AddTool(s, getUserRepositoriesTool, client.handleToGetUserRepositories)
 
 	// ツール3: ファイル内容の取得
-	getFileContentsTool := mcp.NewTool("get_file_contents",
-		mcp.WithDescription("Get the contents of a file from a GitHub repository"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	getFileContentsTool := mcpInfra.NewTool("get_file_contents",
+		mcpInfra.WithDescription("Get the contents of a file from a GitHub repository"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithString("path",
-			mcp.Required(),
-			mcp.Description("File path within the repository"),
+		mcpInfra.WithString("path",
+			mcpInfra.Required(),
+			mcpInfra.Description("File path within the repository"),
 		),
-		mcp.WithString("branch",
-			mcp.Description("Branch name (default: repository's default branch)"),
+		mcpInfra.WithString("branch",
+			mcpInfra.Description("Branch name (default: repository's default branch)"),
 		),
 	)
-	s.AddTool(getFileContentsTool, client.handleToGetFileContents)
+	mcpInfra.AddTool(s, getFileContentsTool, client.handleToGetFileContents)
 
 	// ツール4: コミット一覧の取得
-	listCommitsTool := mcp.NewTool("list_commits",
-		mcp.WithDescription("Get list of commits of a branch in a GitHub repository"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	listCommitsTool := mcpInfra.NewTool("list_commits",
+		mcpInfra.WithDescription("Get list of commits of a branch in a GitHub repository"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("page",
-			mcp.Description("Page number (default: 1)"),
+		mcpInfra.WithNumber("page",
+			mcpInfra.Description("Page number (default: 1)"),
 		),
-		mcp.WithNumber("per_page",
-			mcp.Description("Results per page (default: 30, max: 100)"),
+		mcpInfra.WithNumber("per_page",
+			mcpInfra.Description("Results per page (default: 30, max: 100)"),
 		),
-		mcp.WithString("sha",
-			mcp.Description("SHA or branch name to start listing commits from"),
+		mcpInfra.WithString("sha",
+			mcpInfra.Description("SHA or branch name to start listing commits from"),
 		),
 	)
-	s.AddTool(listCommitsTool, client.handleToListCommits)
+	mcpInfra.AddTool(s, listCommitsTool, client.handleToListCommits)
 
 	return s
 }

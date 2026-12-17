@@ -5,17 +5,18 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/plan/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 const (
 	toolVersion = "0.1.0"
 )
 
-func handlePlanUpdate(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handlePlanUpdate(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	args := request.GetArguments()
 
 	service := usecases.NewPlanService()
@@ -24,37 +25,37 @@ func handlePlanUpdate(ctx context.Context, request mcp.CallToolRequest) (*mcp.Ca
 		return nil, fmt.Errorf("プランの処理に失敗しました: %w", err)
 	}
 
-	return mcp.NewToolResultText(summary), nil
+	return mcpInfra.NewToolResultText(summary), nil
 }
 
-func createPlanTool() mcp.Tool {
-	return mcp.NewTool("update_plan",
-		mcp.WithDescription(`Structured planning helper. Use this to send your current multi-step plan to the client UI so the user can track progress.`),
-		mcp.WithString("explanation",
-			mcp.Description("Optional narrative that summarizes the approach."),
+func createPlanTool() mcpInfraUsecases.Tool {
+	return mcpInfra.NewTool("update_plan",
+		mcpInfra.WithDescription(`Structured planning helper. Use this to send your current multi-step plan to the client UI so the user can track progress.`),
+		mcpInfra.WithString("explanation",
+			mcpInfra.Description("Optional narrative that summarizes the approach."),
 		),
-		mcp.WithArray("plan",
-			mcp.Required(),
-			mcp.Description("List of plan items (objects with step + status fields). Allowed statuses: pending, in_progress, completed. At most one item may be in_progress."),
-			mcp.Items(usecases.PlanItemJSONSchema()),
+		mcpInfra.WithArray("plan",
+			mcpInfra.Required(),
+			mcpInfra.Description("List of plan items (objects with step + status fields). Allowed statuses: pending, in_progress, completed. At most one item may be in_progress."),
+			mcpInfra.Items(usecases.PlanItemJSONSchema()),
 		),
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithIdempotentHintAnnotation(true),
+		mcpInfra.WithReadOnlyHintAnnotation(true),
+		mcpInfra.WithIdempotentHintAnnotation(true),
 	)
 }
 
 func BuildPlanServer() {
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Plan Tool Server",
 		toolVersion,
-		server.WithResourceCapabilities(false, false),
-		server.WithPromptCapabilities(false),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(false, false),
+		mcpInfra.WithPromptCapabilities(false),
+		mcpInfra.WithLogging(),
 	)
 
-	s.AddTool(createPlanTool(), handlePlanUpdate)
+	mcpInfra.AddTool(s, createPlanTool(), handlePlanUpdate)
 
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Fprintf(os.Stderr, "Plan server error: %v\n", err)
 	}
 }

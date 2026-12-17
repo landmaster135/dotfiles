@@ -7,8 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // #==============================================================#
@@ -16,12 +15,12 @@ import (
 // #==============================================================#
 
 // createCallToolRequest はテスト用のCallToolRequestを作成します
-func createCallToolRequest(name string, arguments map[string]interface{}) mcp.CallToolRequest {
-	return mcp.CallToolRequest{
-		Request: mcp.Request{
+func createCallToolRequest(name string, arguments map[string]interface{}) mcpInfraUsecases.CallToolRequest {
+	return mcpInfraUsecases.CallToolRequest{
+		Request: mcpInfraUsecases.Request{
 			Method: "tools/call",
 		},
-		Params: mcp.CallToolParams{
+		Params: mcpInfraUsecases.CallToolParams{
 			Name:      name,
 			Arguments: arguments,
 		},
@@ -290,7 +289,7 @@ func TestSetTimezoneToolsServer_Normal(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			mockServer := server.NewMCPServer(
+			mockServer := mcpInfra.NewMCPServer(
 				"Mock Server",
 				"1.0.0",
 			)
@@ -337,8 +336,8 @@ func TestCreateTimezoneServer_Normal(t *testing.T) {
 func TestErrorHandling_Normal(t *testing.T) {
 	tests := []struct {
 		name        string
-		handlerFunc func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
-		request     mcp.CallToolRequest
+		handlerFunc func(context.Context, mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)
+		request     mcpInfraUsecases.CallToolRequest
 		expectError bool
 	}{
 		{
@@ -446,8 +445,8 @@ func TestServiceIntegration_Normal(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		handler func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
-		request mcp.CallToolRequest
+		handler func(context.Context, mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)
+		request mcpInfraUsecases.CallToolRequest
 	}{
 		{
 			name:    "GetCurrentTimezone integration",
@@ -484,7 +483,7 @@ func TestServiceIntegration_Normal(t *testing.T) {
 
 			// 結果の内容を検証
 			if len(result.Content) > 0 {
-				if textContent, ok := result.Content[0].(mcp.TextContent); ok {
+				if textContent, ok := result.Content[0].(mcpInfraUsecases.TextContent); ok {
 					assert.NotEmpty(t, textContent.Text)
 				}
 			}

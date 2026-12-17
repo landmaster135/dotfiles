@@ -7,9 +7,10 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 const (
 	version = "0.1.0"
@@ -20,22 +21,22 @@ func BuildFigmaServer() {
 	s := createFigmaServer()
 
 	// サーバーを起動
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt("system_prompt_01",
-		mcp.WithPromptDescription("This is a prompt for the Figma client."),
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt("system_prompt_01",
+		mcpInfra.WithPromptDescription("This is a prompt for the Figma client."),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for the Figma client.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You use this great client for Figma well"),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You use this great client for Figma well"),
 				},
 			},
 		}, nil
@@ -44,7 +45,7 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 }
 
 // createFigmaServer はFigma MCPサーバーを作成します
-func createFigmaServer() *server.MCPServer {
+func createFigmaServer() *mcpInfraUsecases.MCPServer {
 	// 環境変数からFigma APIキーを取得
 	apiKey := os.Getenv("FIGMA_API_KEY")
 	if apiKey == "" {
@@ -52,50 +53,50 @@ func createFigmaServer() *server.MCPServer {
 	}
 
 	// MCPサーバーを作成
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Figma API Server",
 		version,
-		server.WithResourceCapabilities(false, false),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(false, false),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 
 	// Figmaクライアントを初期化
 	client := NewFigmaClient(apiKey)
 
 	// ツール1: Figmaデータの取得
-	getFigmaDataTool := mcp.NewTool("get_figma_data",
-		mcp.WithDescription("When the nodeId cannot be obtained, obtain the layout information about the entire Figma file"),
-		mcp.WithString("fileKey",
-			mcp.Required(),
-			mcp.Description("The key of the Figma file to fetch, often found in a provided URL like figma.com/(file|design)/<fileKey>/..."),
+	getFigmaDataTool := mcpInfra.NewTool("get_figma_data",
+		mcpInfra.WithDescription("When the nodeId cannot be obtained, obtain the layout information about the entire Figma file"),
+		mcpInfra.WithString("fileKey",
+			mcpInfra.Required(),
+			mcpInfra.Description("The key of the Figma file to fetch, often found in a provided URL like figma.com/(file|design)/<fileKey>/..."),
 		),
-		mcp.WithString("nodeId",
-			mcp.Description("The ID of the node to fetch, often found as URL parameter node-id=<nodeId>, always use if provided"),
+		mcpInfra.WithString("nodeId",
+			mcpInfra.Description("The ID of the node to fetch, often found as URL parameter node-id=<nodeId>, always use if provided"),
 		),
-		mcp.WithNumber("depth",
-			mcp.Description("How many levels deep to traverse the node tree, only use if explicitly requested by the user"),
+		mcpInfra.WithNumber("depth",
+			mcpInfra.Description("How many levels deep to traverse the node tree, only use if explicitly requested by the user"),
 		),
 	)
-	s.AddTool(getFigmaDataTool, handleGetFigmaData(client))
+	mcpInfra.AddTool(s, getFigmaDataTool, handleGetFigmaData(client))
 
 	// ツール2: Figma画像のダウンロード
-	downloadFigmaImagesTool := mcp.NewTool("download_figma_images",
-		mcp.WithDescription("Download SVG and PNG images used in a Figma file based on the IDs of image or icon nodes"),
-		mcp.WithString("fileKey",
-			mcp.Required(),
-			mcp.Description("The key of the Figma file containing the node"),
+	downloadFigmaImagesTool := mcpInfra.NewTool("download_figma_images",
+		mcpInfra.WithDescription("Download SVG and PNG images used in a Figma file based on the IDs of image or icon nodes"),
+		mcpInfra.WithString("fileKey",
+			mcpInfra.Required(),
+			mcpInfra.Description("The key of the Figma file containing the node"),
 		),
-		mcp.WithArray("nodes",
-			mcp.Required(),
-			mcp.Description("The nodes to fetch as images"),
+		mcpInfra.WithArray("nodes",
+			mcpInfra.Required(),
+			mcpInfra.Description("The nodes to fetch as images"),
 		),
-		mcp.WithString("localPath",
-			mcp.Required(),
-			mcp.Description("The absolute path to the directory where images are stored in the project. If the directory does not exist, it will be created. The format of this path should respect the directory format of the operating system you are running on. Don't use any special character escaping in the path name either."),
+		mcpInfra.WithString("localPath",
+			mcpInfra.Required(),
+			mcpInfra.Description("The absolute path to the directory where images are stored in the project. If the directory does not exist, it will be created. The format of this path should respect the directory format of the operating system you are running on. Don't use any special character escaping in the path name either."),
 		),
 	)
-	s.AddTool(downloadFigmaImagesTool, handleDownloadFigmaImages(client))
+	mcpInfra.AddTool(s, downloadFigmaImagesTool, handleDownloadFigmaImages(client))
 
 	// プロンプト
 	s = addPromptIntoServer(s)
@@ -104,8 +105,8 @@ func createFigmaServer() *server.MCPServer {
 }
 
 // handleGetFigmaData はFigmaデータ取得ハンドラーを返します
-func handleGetFigmaData(client *FigmaClient) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleGetFigmaData(client *FigmaClient) func(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	return func(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 		// パラメータの取得
 		fileKey, err := request.RequireString("fileKey")
 		if err != nil {
@@ -142,7 +143,7 @@ func handleGetFigmaData(client *FigmaClient) func(ctx context.Context, request m
 
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error fetching file %s: %v\n", fileKey, err)
-			return mcp.NewToolResultText(fmt.Sprintf("Error fetching file: %v", err)), nil
+			return mcpInfra.NewToolResultText(fmt.Sprintf("Error fetching file: %v", err)), nil
 		}
 
 		fmt.Fprintf(os.Stderr, "Successfully fetched file: %s\n", design.Name)
@@ -165,13 +166,13 @@ func handleGetFigmaData(client *FigmaClient) func(ctx context.Context, request m
 		}
 
 		fmt.Fprintf(os.Stderr, "Sending result to client\n")
-		return mcp.NewToolResultText(string(yamlResult)), nil
+		return mcpInfra.NewToolResultText(string(yamlResult)), nil
 	}
 }
 
 // handleDownloadFigmaImages はFigma画像ダウンロードハンドラーを返します
-func handleDownloadFigmaImages(client *FigmaClient) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleDownloadFigmaImages(client *FigmaClient) func(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	return func(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 		// パラメータの取得
 		fileKey, err := request.RequireString("fileKey")
 		if err != nil {
@@ -235,7 +236,7 @@ func handleDownloadFigmaImages(client *FigmaClient) func(ctx context.Context, re
 					})
 				}
 			} else {
-				return mcp.NewToolResultText("[Error] Invalid node format in request"), nil
+				return mcpInfra.NewToolResultText("[Error] Invalid node format in request"), nil
 			}
 		}
 
@@ -246,7 +247,7 @@ func handleDownloadFigmaImages(client *FigmaClient) func(ctx context.Context, re
 			fillDownloads, err = client.GetImageFills(fileKey, imageFills, localPath)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "Error downloading image fills: %v\n", err)
-				return mcp.NewToolResultText(fmt.Sprintf("Error downloading image fills: %v", err)), nil
+				return mcpInfra.NewToolResultText(fmt.Sprintf("Error downloading image fills: %v", err)), nil
 			}
 		}
 
@@ -257,16 +258,16 @@ func handleDownloadFigmaImages(client *FigmaClient) func(ctx context.Context, re
 			renderDownloads, err = client.GetImages(fileKey, renderRequests, localPath)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "Error downloading rendered images: %v\n", err)
-				return mcp.NewToolResultText(fmt.Sprintf("Error downloading rendered images: %v", err)), nil
+				return mcpInfra.NewToolResultText(fmt.Sprintf("Error downloading rendered images: %v", err)), nil
 			}
 		}
 
 		// 結果の結合
 		downloads := append(fillDownloads, renderDownloads...)
 		if len(downloads) == 0 {
-			return mcp.NewToolResultText("No images were downloaded"), nil
+			return mcpInfra.NewToolResultText("No images were downloaded"), nil
 		}
 
-		return mcp.NewToolResultText(fmt.Sprintf("Success, %d images downloaded: %s", len(downloads), downloads)), nil
+		return mcpInfra.NewToolResultText(fmt.Sprintf("Success, %d images downloaded: %s", len(downloads), downloads)), nil
 	}
 }

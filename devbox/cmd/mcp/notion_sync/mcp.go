@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	config "github.com/landmaster135/devbox/internal/notion_sync/config"
 	usecases "github.com/landmaster135/devbox/internal/notion_sync/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 // #==============================================================#
 // ##          Environment Provider Interface                   ##
@@ -77,7 +78,7 @@ func createConfigFromEnvForWebClip(envProvider EnvironmentProvider, operation, m
 // #==============================================================#
 
 // handlePatchPage はNotionページにMarkdownコンテンツをパッチするハンドラー
-func handlePatchPage(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handlePatchPage(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	// パラメータを取得
 	markdownContent, err := request.RequireString("markdown_content")
 	if err != nil {
@@ -112,11 +113,11 @@ func handlePatchPage(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 		return nil, fmt.Errorf("notion同期に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handlePatchPageWithWebClip はWebクリップ記事を日次ページに追加するハンドラー
-func handlePatchPageWithWebClip(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handlePatchPageWithWebClip(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	// 必須パラメータを取得
 	markdownContent, err := request.RequireString("markdown_content")
 	if err != nil {
@@ -160,7 +161,7 @@ func handlePatchPageWithWebClip(ctx context.Context, request mcp.CallToolRequest
 		return nil, fmt.Errorf("notion同期に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // #==============================================================#
@@ -168,93 +169,93 @@ func handlePatchPageWithWebClip(ctx context.Context, request mcp.CallToolRequest
 // #==============================================================#
 
 // setNotionSyncServer はNotion同期ツールを提供するMCPサーバを設定します
-func setNotionSyncServer(s *server.MCPServer) *server.MCPServer {
+func setNotionSyncServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 	// 既存のpatch_pageツール
-	patchPageTool := mcp.NewTool(
+	patchPageTool := mcpInfra.NewTool(
 		"patch_page",
-		mcp.WithDescription("Patch Markdown content into Notion page"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Patch Markdown content into Notion page"),
+		mcpInfra.WithString(
 			"con_id",
-			mcp.Description("con_id (excludes page_id)"),
+			mcpInfra.Description("con_id (excludes page_id)"),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"page_id",
-			mcp.Description("page_id (excludes con_id)"),
+			mcpInfra.Description("page_id (excludes con_id)"),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"markdown_content",
-			mcp.Required(),
-			mcp.Description("Markdown content"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Markdown content"),
 		),
-		mcp.WithBoolean(
+		mcpInfra.WithBoolean(
 			"toggle_h1",
-			mcp.Description("Toggles heading1 or not"),
+			mcpInfra.Description("Toggles heading1 or not"),
 		),
-		mcp.WithBoolean(
+		mcpInfra.WithBoolean(
 			"toggle_h2",
-			mcp.Description("Toggles heading2 or not"),
+			mcpInfra.Description("Toggles heading2 or not"),
 		),
-		mcp.WithBoolean(
+		mcpInfra.WithBoolean(
 			"toggle_h3",
-			mcp.Description("Toggles heading3 or not"),
+			mcpInfra.Description("Toggles heading3 or not"),
 		),
 	)
-	s.AddTool(patchPageTool, handlePatchPage)
+	mcpInfra.AddTool(s, patchPageTool, handlePatchPage)
 
 	// 新しいpatch_page_with_web_clipツール
-	patchPageWithWebClipTool := mcp.NewTool(
+	patchPageWithWebClipTool := mcpInfra.NewTool(
 		"patch_page_with_web_clip",
-		mcp.WithDescription("Patch web clip article into Notion daily page"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Patch web clip article into Notion daily page"),
+		mcpInfra.WithString(
 			"markdown_content",
-			mcp.Required(),
-			mcp.Description("Markdown content"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Markdown content"),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"title",
-			mcp.Required(),
-			mcp.Description("Article title"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Article title"),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"url",
-			mcp.Required(),
-			mcp.Description("Article URL"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Article URL"),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"date",
-			mcp.Description("Target date (YYYYMMDD format, optional)"),
+			mcpInfra.Description("Target date (YYYYMMDD format, optional)"),
 		),
-		mcp.WithBoolean(
+		mcpInfra.WithBoolean(
 			"toggle_h1",
-			mcp.Description("Toggles heading1 or not"),
+			mcpInfra.Description("Toggles heading1 or not"),
 		),
-		mcp.WithBoolean(
+		mcpInfra.WithBoolean(
 			"toggle_h2",
-			mcp.Description("Toggles heading2 or not"),
+			mcpInfra.Description("Toggles heading2 or not"),
 		),
-		mcp.WithBoolean(
+		mcpInfra.WithBoolean(
 			"toggle_h3",
-			mcp.Description("Toggles heading3 or not"),
+			mcpInfra.Description("Toggles heading3 or not"),
 		),
 	)
-	s.AddTool(patchPageWithWebClipTool, handlePatchPageWithWebClip)
+	mcpInfra.AddTool(s, patchPageWithWebClipTool, handlePatchPageWithWebClip)
 
 	return s
 }
 
 // addPromptIntoServer はプロンプトをサーバーに追加します
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt(
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt(
 		"notion_sync_prompt",
-		mcp.WithPromptDescription("This is a Notion synchronization prompt"),
+		mcpInfra.WithPromptDescription("This is a Notion synchronization prompt"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for Notion synchronization.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You can use this tool to synchronize Markdown content with Notion pages."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You can use this tool to synchronize Markdown content with Notion pages."),
 				},
 			},
 		}, nil
@@ -263,13 +264,13 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 }
 
 // createNotionSyncServer はNotion同期MCPサーバーを作成します
-func createNotionSyncServer() *server.MCPServer {
-	s := server.NewMCPServer(
+func createNotionSyncServer() *mcpInfraUsecases.MCPServer {
+	s := mcpInfra.NewMCPServer(
 		"Notion Sync",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 	s = setNotionSyncServer(s)
 	s = addPromptIntoServer(s)
@@ -279,7 +280,7 @@ func createNotionSyncServer() *server.MCPServer {
 // BuildNotionSyncServer はNotion同期MCPサーバーを構築して実行します
 func BuildNotionSyncServer() {
 	s := createNotionSyncServer()
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

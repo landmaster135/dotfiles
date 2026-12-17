@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	config "github.com/landmaster135/devbox/internal/open_weather_map/config"
 	usecases "github.com/landmaster135/devbox/internal/open_weather_map/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 // #==============================================================#
 // ##          Environment Provider Interface                   ##
@@ -48,7 +49,7 @@ func createConfigFromEnv(envProvider EnvironmentProvider, city string, maxDays i
 // #==============================================================#
 
 // handleGetWeatherForecast は天気予報を取得するハンドラー
-func handleGetWeatherForecast(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleGetWeatherForecast(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	// パラメータを取得
 	city, err := request.RequireString("city")
 	if err != nil {
@@ -78,7 +79,7 @@ func handleGetWeatherForecast(ctx context.Context, request mcp.CallToolRequest) 
 		return nil, fmt.Errorf("天気予報の取得に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // #==============================================================#
@@ -86,39 +87,39 @@ func handleGetWeatherForecast(ctx context.Context, request mcp.CallToolRequest) 
 // #==============================================================#
 
 // setOpenWeatherMapServer は天気予報取得ツールを提供するMCPサーバを設定します
-func setOpenWeatherMapServer(s *server.MCPServer) *server.MCPServer {
-	tool := mcp.NewTool(
+func setOpenWeatherMapServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	tool := mcpInfra.NewTool(
 		"get_weather_forecast",
-		mcp.WithDescription("Get weather forecast for specified city using OpenWeather API"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Get weather forecast for specified city using OpenWeather API"),
+		mcpInfra.WithString(
 			"city",
-			mcp.Required(),
-			mcp.Description("City name (e.g., Tokyo,JP, London,UK, New York,US)"),
+			mcpInfra.Required(),
+			mcpInfra.Description("City name (e.g., Tokyo,JP, London,UK, New York,US)"),
 		),
-		mcp.WithNumber(
+		mcpInfra.WithNumber(
 			"max_days",
-			mcp.Required(),
-			mcp.Description("Maximum number of days for forecast (1-5 days)"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Maximum number of days for forecast (1-5 days)"),
 		),
 	)
-	s.AddTool(tool, handleGetWeatherForecast)
+	mcpInfra.AddTool(s, tool, handleGetWeatherForecast)
 
 	return s
 }
 
 // addPromptIntoServer はプロンプトをサーバーに追加します
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt(
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt(
 		"openweather_forecast_prompt",
-		mcp.WithPromptDescription("This is an OpenWeather API forecast prompt"),
+		mcpInfra.WithPromptDescription("This is an OpenWeather API forecast prompt"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for OpenWeather API forecast.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You can use this tool to get weather forecasts for any city using the OpenWeather API. The tool requires OPENWEATHER_API_KEY environment variable to be set. Specify city names in the format 'City,CountryCode' (e.g., Tokyo,JP, London,UK)."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You can use this tool to get weather forecasts for any city using the OpenWeather API. The tool requires OPENWEATHER_API_KEY environment variable to be set. Specify city names in the format 'City,CountryCode' (e.g., Tokyo,JP, London,UK)."),
 				},
 			},
 		}, nil
@@ -127,13 +128,13 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 }
 
 // createOpenWeatherMapServer はOpenWeather API MCPサーバーを作成します
-func createOpenWeatherMapServer() *server.MCPServer {
-	s := server.NewMCPServer(
+func createOpenWeatherMapServer() *mcpInfraUsecases.MCPServer {
+	s := mcpInfra.NewMCPServer(
 		"OpenWeather Map",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 	s = setOpenWeatherMapServer(s)
 	s = addPromptIntoServer(s)
@@ -143,7 +144,7 @@ func createOpenWeatherMapServer() *server.MCPServer {
 // BuildOpenWeatherMapServer はOpenWeather API MCPサーバーを構築して実行します
 func BuildOpenWeatherMapServer() {
 	s := createOpenWeatherMapServer()
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

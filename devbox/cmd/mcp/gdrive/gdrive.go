@@ -14,8 +14,7 @@ import (
 	"google.golang.org/api/drive/v3"
 	"google.golang.org/api/option"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // GoogleDriveClient はGoogleドライブAPIとやり取りするためのクライアント
@@ -111,7 +110,7 @@ func saveToken(path string, token *oauth2.Token) {
 }
 
 // HandleListResources はGoogleドライブのファイル一覧を取得するハンドラです
-func (c *GoogleDriveClient) HandleListResources(ctx context.Context, request mcp.ListResourcesRequest) (*mcp.ListResourcesResult, error) {
+func (c *GoogleDriveClient) HandleListResources(ctx context.Context, request mcpInfraUsecases.ListResourcesRequest) (*mcpInfraUsecases.ListResourcesResult, error) {
 	pageSize := int64(10)      // デフォルトのページサイズ
 	query := "trashed = false" // ゴミ箱に入っていないファイルのみ
 
@@ -133,16 +132,16 @@ func (c *GoogleDriveClient) HandleListResources(ctx context.Context, request mcp
 	}
 
 	// 結果をMCPリソース形式に変換
-	resources := make([]mcp.Resource, 0, len(fileList.Files))
+	resources := make([]mcpInfraUsecases.Resource, 0, len(fileList.Files))
 	for _, file := range fileList.Files {
-		resources = append(resources, mcp.Resource{
+		resources = append(resources, mcpInfraUsecases.Resource{
 			URI:      fmt.Sprintf("gdrive:///%s", file.Id),
 			MIMEType: file.MimeType,
 			Name:     file.Name,
 		})
 	}
 
-	result := &mcp.ListResourcesResult{
+	result := &mcpInfraUsecases.ListResourcesResult{
 		Resources: resources,
 	}
 
@@ -156,7 +155,7 @@ func (c *GoogleDriveClient) HandleListResources(ctx context.Context, request mcp
 }
 
 // HandleReadResource はGoogleドライブのファイル内容を読み取るハンドラです
-func (c *GoogleDriveClient) HandleReadResource(ctx context.Context, request mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+func (c *GoogleDriveClient) HandleReadResource(ctx context.Context, request mcpInfraUsecases.ReadResourceRequest) (*mcpInfraUsecases.ReadResourceResult, error) {
 	// URIからファイルIDを抽出
 	fileID := strings.TrimPrefix(request.Params.URI, "gdrive:///")
 
@@ -197,17 +196,17 @@ func (c *GoogleDriveClient) HandleReadResource(ctx context.Context, request mcp.
 			return nil, fmt.Errorf("failed to read exported content: %v", err)
 		}
 
-		textContent := mcp.TextResourceContents{
+		textContent := mcpInfraUsecases.TextResourceContents{
 			URI:      request.Params.URI,
 			MIMEType: exportMimeType,
 			Text:     string(content),
 		}
 
 		// インターフェースのスライスに変換
-		contents := make([]mcp.ResourceContents, 1)
+		contents := make([]mcpInfraUsecases.ResourceContents, 1)
 		contents[0] = textContent
 
-		return &mcp.ReadResourceResult{
+		return &mcpInfraUsecases.ReadResourceResult{
 			Contents: contents,
 		}, nil
 	}
@@ -233,39 +232,39 @@ func (c *GoogleDriveClient) HandleReadResource(ctx context.Context, request mcp.
 
 	// テキスト形式の場合はテキストとして返す
 	if strings.HasPrefix(mimeType, "text/") || mimeType == "application/json" {
-		textContent := mcp.TextResourceContents{
+		textContent := mcpInfraUsecases.TextResourceContents{
 			URI:      request.Params.URI,
 			MIMEType: mimeType,
 			Text:     string(content),
 		}
 
 		// インターフェースのスライスに変換
-		contents := make([]mcp.ResourceContents, 1)
+		contents := make([]mcpInfraUsecases.ResourceContents, 1)
 		contents[0] = textContent
 
-		return &mcp.ReadResourceResult{
+		return &mcpInfraUsecases.ReadResourceResult{
 			Contents: contents,
 		}, nil
 	}
 
 	// バイナリ形式の場合はBase64エンコードして返す
-	blobContent := mcp.BlobResourceContents{
+	blobContent := mcpInfraUsecases.BlobResourceContents{
 		URI:      request.Params.URI,
 		MIMEType: mimeType,
 		Blob:     string(content),
 	}
 
 	// インターフェースのスライスに変換
-	contents := make([]mcp.ResourceContents, 1)
+	contents := make([]mcpInfraUsecases.ResourceContents, 1)
 	contents[0] = blobContent
 
-	return &mcp.ReadResourceResult{
+	return &mcpInfraUsecases.ReadResourceResult{
 		Contents: contents,
 	}, nil
 }
 
 // HandleSearch はGoogleドライブのファイル検索を行うハンドラです
-func (c *GoogleDriveClient) HandleSearch(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (c *GoogleDriveClient) HandleSearch(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	// 検索クエリを取得
 	query, err := request.RequireString("query")
 	if err != nil {
@@ -290,23 +289,23 @@ func (c *GoogleDriveClient) HandleSearch(ctx context.Context, request mcp.CallTo
 		fileListText.WriteString(fmt.Sprintf("%s (%s)\n", file.Name, file.MimeType))
 	}
 
-	textContent := mcp.TextContent{
+	textContent := mcpInfraUsecases.TextContent{
 		Type: "text",
 		Text: fileListText.String(),
 	}
 
 	// インターフェースのスライスに変換
-	content := make([]mcp.Content, 1)
+	content := make([]mcpInfraUsecases.Content, 1)
 	content[0] = textContent
 
-	return &mcp.CallToolResult{
+	return &mcpInfraUsecases.CallToolResult{
 		Content: content,
 		IsError: false,
 	}, nil
 }
 
 // HandleResourceRead はリソース読み取りのハンドラ関数です
-func (c *GoogleDriveClient) HandleResourceRead(ctx context.Context, request mcp.ReadResourceRequest) ([]mcp.ResourceContents, error) {
+func (c *GoogleDriveClient) HandleResourceRead(ctx context.Context, request mcpInfraUsecases.ReadResourceRequest) ([]mcpInfraUsecases.ResourceContents, error) {
 	result, err := c.HandleReadResource(ctx, request)
 	if err != nil {
 		return nil, err
@@ -315,7 +314,7 @@ func (c *GoogleDriveClient) HandleResourceRead(ctx context.Context, request mcp.
 }
 
 // SetGoogleDriveServer は受け取ったMCPサーバにGoogleドライブ用のツールを付与して、そのMCPサーバを返します。
-func SetGoogleDriveServer(credentialsPath string, s *server.MCPServer) *server.MCPServer {
+func SetGoogleDriveServer(credentialsPath string, s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 	// GoogleDriveクライアントを初期化
 	client, err := NewGoogleDriveClient(credentialsPath)
 	if err != nil {
@@ -324,21 +323,21 @@ func SetGoogleDriveServer(credentialsPath string, s *server.MCPServer) *server.M
 	}
 
 	// 検索ツールを追加
-	searchTool := mcp.NewTool("search",
-		mcp.WithDescription("Search for files in Google Drive"),
-		mcp.WithString("query",
-			mcp.Required(),
-			mcp.Description("Search query"),
+	searchTool := mcpInfra.NewTool("search",
+		mcpInfra.WithDescription("Search for files in Google Drive"),
+		mcpInfra.WithString("query",
+			mcpInfra.Required(),
+			mcpInfra.Description("Search query"),
 		),
 	)
-	s.AddTool(searchTool, client.HandleSearch)
+	mcpInfra.AddTool(s, searchTool, client.HandleSearch)
 
 	// リソース一覧のリソースを追加
-	rootResource := mcp.NewResource("gdrive:///", "Google Drive",
-		mcp.WithResourceDescription("Google Drive root directory"),
-		mcp.WithMIMEType("application/vnd.google-apps.folder"),
+	rootResource := mcpInfra.NewResource("gdrive:///", "Google Drive",
+		mcpInfra.WithResourceDescription("Google Drive root directory"),
+		mcpInfra.WithMIMEType("application/vnd.google-apps.folder"),
 	)
-	s.AddResource(rootResource, client.HandleResourceRead)
+	mcpInfra.AddResource(s, rootResource, client.HandleResourceRead)
 
 	return s
 }

@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
-func createEverArtServer() *server.MCPServer {
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+
+func createEverArtServer() *mcpInfraUsecases.MCPServer {
 	// 環境変数からEverArt APIキーを取得
 	apiKey := os.Getenv("EVERART_API_KEY")
 	if apiKey == "" {
@@ -17,29 +18,29 @@ func createEverArtServer() *server.MCPServer {
 	}
 
 	// MCPサーバーを作成
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"EverArt API Server",
 		version,
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 	s = SetEverArtImageServer(apiKey, s)
 
 	return s
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt("system_prompt_01",
-		mcp.WithPromptDescription("This is a prompt for the EverArt client."),
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt("system_prompt_01",
+		mcpInfra.WithPromptDescription("This is a prompt for the EverArt client."),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for the EverArt client.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You use this great client for EverArt well."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You use this great client for EverArt well."),
 				},
 			},
 		}, nil
@@ -55,7 +56,7 @@ func BuildEverArtServer() {
 	s = addPromptIntoServer(s)
 
 	// サーバーを起動
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

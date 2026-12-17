@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // MockEnvironmentProvider はテスト用の環境変数プロバイダー
@@ -34,8 +34,8 @@ func TestCreateConfigFromEnv(t *testing.T) {
 		{
 			name: "正常なケース",
 			envVars: map[string]string{
-				"NOTION_INTEGRATION_TOKEN":       "test_token",
-				"NOTION_ENDPOINT_URL": "http://localhost:8080/test",
+				"NOTION_INTEGRATION_TOKEN": "test_token",
+				"NOTION_ENDPOINT_URL":      "http://localhost:8080/test",
 			},
 			conID:           "",
 			pageID:          "test_page_id",
@@ -155,8 +155,8 @@ func TestHandlePatchPageWithMockRequest(t *testing.T) {
 	t.Setenv("NOTION_ENDPOINT_URL", "http://localhost:9999/invalid_endpoint")
 
 	// モックリクエストを作成
-	mockRequest := mcp.CallToolRequest{
-		Params: mcp.CallToolParams{
+	mockRequest := mcpInfraUsecases.CallToolRequest{
+		Params: mcpInfraUsecases.CallToolParams{
 			Name: "patch_page",
 			Arguments: map[string]interface{}{
 				"markdown_content": "# Test Content",
@@ -197,8 +197,8 @@ func TestHandlePatchPageMissingMarkdownContent(t *testing.T) {
 	t.Setenv("NOTION_ENDPOINT_URL", "http://localhost:8080/test")
 
 	// markdown_contentが不足しているモックリクエストを作成
-	mockRequest := mcp.CallToolRequest{
-		Params: mcp.CallToolParams{
+	mockRequest := mcpInfraUsecases.CallToolRequest{
+		Params: mcpInfraUsecases.CallToolParams{
 			Name: "patch_page",
 			Arguments: map[string]interface{}{
 				"page_id":   "test_page_id",

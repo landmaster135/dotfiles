@@ -5,16 +5,17 @@ import (
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 const (
 	version = "1.0.0"
 )
 
 // setPostgreSQLQueryServer は受け取ったMCPサーバにPostgreSQL用のツールを付与して、そのMCPサーバを返します。
-func setPostgreSQLQueryServer(databaseURL, timezone string, s *server.MCPServer) *server.MCPServer {
+func setPostgreSQLQueryServer(databaseURL, timezone string, s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 	// PostgreSQLハンドラーを初期化
 	handler, err := NewPostgreSQLMCPHandler(databaseURL, timezone)
 	if err != nil {
@@ -23,80 +24,80 @@ func setPostgreSQLQueryServer(databaseURL, timezone string, s *server.MCPServer)
 	}
 
 	// ツール1: SQL読み取り専用クエリの実行
-	queryTool := mcp.NewTool("query",
-		mcp.WithDescription("Run a read-only SQL query"),
-		mcp.WithString("sql",
-			mcp.Required(),
-			mcp.Description("SQL query to execute"),
+	queryTool := mcpInfra.NewTool("query",
+		mcpInfra.WithDescription("Run a read-only SQL query"),
+		mcpInfra.WithString("sql",
+			mcpInfra.Required(),
+			mcpInfra.Description("SQL query to execute"),
 		),
 	)
-	s.AddTool(queryTool, handler.HandleToQuery)
+	mcpInfra.AddTool(s, queryTool, handler.HandleToQuery)
 
 	// ツール2: テーブルスキーマの取得
-	getTableSchemaTool := mcp.NewTool("get_table_schema",
-		mcp.WithDescription("Get schema information for a database table"),
-		mcp.WithString("table_name",
-			mcp.Required(),
-			mcp.Description("Name of the table"),
+	getTableSchemaTool := mcpInfra.NewTool("get_table_schema",
+		mcpInfra.WithDescription("Get schema information for a database table"),
+		mcpInfra.WithString("table_name",
+			mcpInfra.Required(),
+			mcpInfra.Description("Name of the table"),
 		),
 	)
-	s.AddTool(getTableSchemaTool, handler.HandleToGetTableSchema)
+	mcpInfra.AddTool(s, getTableSchemaTool, handler.HandleToGetTableSchema)
 
 	// ツール3: テーブル一覧の取得（最小限の情報）
-	listTablesMinimumTool := mcp.NewTool("list_tables_minimum",
-		mcp.WithDescription("List all tables in the database"),
+	listTablesMinimumTool := mcpInfra.NewTool("list_tables_minimum",
+		mcpInfra.WithDescription("List all tables in the database"),
 	)
-	s.AddTool(listTablesMinimumTool, handler.HandleToListTablesMinimum)
+	mcpInfra.AddTool(s, listTablesMinimumTool, handler.HandleToListTablesMinimum)
 
 	// ツール4: テーブルの最小限のスキーマ情報を取得
-	getTableSchemaMinimumTool := mcp.NewTool("get_table_schema_minimum",
-		mcp.WithDescription("Get minimal schema information for a database table (column names and data types only)"),
-		mcp.WithString("table_name",
-			mcp.Required(),
-			mcp.Description("Name of the table"),
+	getTableSchemaMinimumTool := mcpInfra.NewTool("get_table_schema_minimum",
+		mcpInfra.WithDescription("Get minimal schema information for a database table (column names and data types only)"),
+		mcpInfra.WithString("table_name",
+			mcpInfra.Required(),
+			mcpInfra.Description("Name of the table"),
 		),
 	)
-	s.AddTool(getTableSchemaMinimumTool, handler.HandleToGetTableSchemaMinimum)
+	mcpInfra.AddTool(s, getTableSchemaMinimumTool, handler.HandleToGetTableSchemaMinimum)
 
 	// ツール5: テーブル一覧の取得
-	listTablesTool := mcp.NewTool("list_tables",
-		mcp.WithDescription("List all tables in the database"),
+	listTablesTool := mcpInfra.NewTool("list_tables",
+		mcpInfra.WithDescription("List all tables in the database"),
 	)
-	s.AddTool(listTablesTool, handler.HandleToListTables)
+	mcpInfra.AddTool(s, listTablesTool, handler.HandleToListTables)
 
 	// ツール6: テーブルダンプ
-	dumpTableTool := mcp.NewTool("dump_table",
-		mcp.WithDescription("Dump all records from a specified table to a file"),
-		mcp.WithString("table_name",
-			mcp.Required(),
-			mcp.Description("Name of the table to dump"),
+	dumpTableTool := mcpInfra.NewTool("dump_table",
+		mcpInfra.WithDescription("Dump all records from a specified table to a file"),
+		mcpInfra.WithString("table_name",
+			mcpInfra.Required(),
+			mcpInfra.Description("Name of the table to dump"),
 		),
-		mcp.WithString("output_path",
-			mcp.Description("Absolute directory path to save the dump file (default: current directory)"),
+		mcpInfra.WithString("output_path",
+			mcpInfra.Description("Absolute directory path to save the dump file (default: current directory)"),
 		),
-		mcp.WithString("format",
-			mcp.Description("Output format: json, csv, or sql (default: json)"),
+		mcpInfra.WithString("format",
+			mcpInfra.Description("Output format: json, csv, or sql (default: json)"),
 		),
-		mcp.WithNumber("limit",
-			mcp.Description("Maximum number of records to dump (optional)"),
+		mcpInfra.WithNumber("limit",
+			mcpInfra.Description("Maximum number of records to dump (optional)"),
 		),
 	)
-	s.AddTool(dumpTableTool, handler.HandleToDumpTable)
+	mcpInfra.AddTool(s, dumpTableTool, handler.HandleToDumpTable)
 
 	return s
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt("system_prompt_01",
-		mcp.WithPromptDescription("This is a prompt for the PostgreSQL client."),
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt("system_prompt_01",
+		mcpInfra.WithPromptDescription("This is a prompt for the PostgreSQL client."),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for the PostgreSQL client.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You use this great client for PostgreSQL well."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You use this great client for PostgreSQL well."),
 				},
 			},
 		}, nil
@@ -104,7 +105,7 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 	return s
 }
 
-func createPostgreSQLServer() *server.MCPServer {
+func createPostgreSQLServer() *mcpInfraUsecases.MCPServer {
 	// 環境変数からデータベースURLを取得
 	databaseURL := os.Getenv("POSTGRESQL_DATABASE_URL")
 	if databaseURL == "" {
@@ -114,12 +115,12 @@ func createPostgreSQLServer() *server.MCPServer {
 	timezone := os.Getenv("POSTGRESQL_TIMEZONE")
 
 	// MCPサーバーを作成
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"PostgreSQL Database Server",
 		version,
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 	s = setPostgreSQLQueryServer(databaseURL, timezone, s)
 
@@ -134,7 +135,7 @@ func BuildPostgreSQLServer() {
 	s := createPostgreSQLServer()
 
 	// サーバーを起動
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
 	}
 }

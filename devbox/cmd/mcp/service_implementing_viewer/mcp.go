@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"strings"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/service_implementing_viewer/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
-func handleGetServiceImplementingStatus(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+
+func handleGetServiceImplementingStatus(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	rootDir, err := request.RequireString("root_dir")
 	if err != nil {
 		return nil, err
@@ -44,7 +45,7 @@ func handleGetServiceImplementingStatus(ctx context.Context, request mcp.CallToo
 		return nil, fmt.Errorf("サービス実装状況の取得に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // parseTargetDirs はカンマ区切りの文字列をスライスに変換する
@@ -64,17 +65,17 @@ func parseTargetDirs(targetDirs string) []string {
 	return result
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt("system_prompt_01",
-		mcp.WithPromptDescription("This is a service implementing viewer prompt"),
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt("system_prompt_01",
+		mcpInfra.WithPromptDescription("This is a service implementing viewer prompt"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for service implementing viewer.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You use this service implementing viewer well."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You use this service implementing viewer well."),
 				},
 			},
 		}, nil
@@ -83,35 +84,35 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 }
 
 func BuildServiceImplementingViewerServer() {
-	s := server.NewMCPServer(
+	s := mcpInfra.NewMCPServer(
 		"Service Implementing Viewer",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 
-	getServiceImplementingStatusTool := mcp.NewTool("get_service_implementing_status",
-		mcp.WithDescription("Get service implementation status across different directories"),
-		mcp.WithString("operation",
-			mcp.Required(),
-			mcp.Description("Operation to execute (output)"),
+	getServiceImplementingStatusTool := mcpInfra.NewTool("get_service_implementing_status",
+		mcpInfra.WithDescription("Get service implementation status across different directories"),
+		mcpInfra.WithString("operation",
+			mcpInfra.Required(),
+			mcpInfra.Description("Operation to execute (output)"),
 		),
-		mcp.WithString("root_dir",
-			mcp.Required(),
-			mcp.Description("Absolute path to the root directory"),
+		mcpInfra.WithString("root_dir",
+			mcpInfra.Required(),
+			mcpInfra.Description("Absolute path to the root directory"),
 		),
-		mcp.WithString("target_dirs",
-			mcp.Required(),
-			mcp.Description("Target directories to check (comma-separated)"),
+		mcpInfra.WithString("target_dirs",
+			mcpInfra.Required(),
+			mcpInfra.Description("Target directories to check (comma-separated)"),
 		),
 	)
-	s.AddTool(getServiceImplementingStatusTool, handleGetServiceImplementingStatus)
+	mcpInfra.AddTool(s, getServiceImplementingStatusTool, handleGetServiceImplementingStatus)
 
 	// プロンプト
 	s = addPromptIntoServer(s)
 
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

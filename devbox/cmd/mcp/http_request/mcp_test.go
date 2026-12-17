@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // HTTPリクエストハンドラーのロジックをテストするための関数
@@ -189,7 +189,7 @@ func TestMCPToolHandler(t *testing.T) {
 			}
 
 			// ハンドラー関数を定義（mcp.goのハンドラーロジックを再現）
-			handler := func(ctx context.Context, request SimpleRequest) (*mcp.CallToolResult, error) {
+			handler := func(ctx context.Context, request SimpleRequest) (*mcpInfraUsecases.CallToolResult, error) {
 				method := request.Method
 				url := request.URL
 				body := request.Body
@@ -219,7 +219,7 @@ func TestMCPToolHandler(t *testing.T) {
 					return nil, fmt.Errorf("failed to read response: %v", err)
 				}
 
-				return mcp.NewToolResultText(fmt.Sprintf("Status: %d\nBody: %s", resp.StatusCode, string(respBody))), nil
+				return mcpInfra.NewToolResultText(fmt.Sprintf("Status: %d\nBody: %s", resp.StatusCode, string(respBody))), nil
 			}
 
 			// ハンドラーを呼び出し
@@ -229,7 +229,7 @@ func TestMCPToolHandler(t *testing.T) {
 
 			// 結果を確認
 			expectedResult := fmt.Sprintf("Status: %d\nBody: %s", tc.expectedStatus, tc.expectedBody)
-			assert.Contains(t, result.Content[0].(mcp.TextContent).Text, expectedResult)
+			assert.Contains(t, result.Content[0].(mcpInfraUsecases.TextContent).Text, expectedResult)
 		})
 	}
 }

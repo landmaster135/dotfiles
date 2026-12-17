@@ -4,16 +4,17 @@ import (
 	"context"
 	"fmt"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/arithmetic_calculator/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 // #==============================================================#
 // ##          Handlers                                          ##
 // #==============================================================#
-func handleToCalculate(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleToCalculate(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	op, err := request.RequireString("operation")
 	if err != nil {
 		return nil, err
@@ -36,10 +37,10 @@ func handleToCalculate(ctx context.Context, request mcp.CallToolRequest) (*mcp.C
 		return nil, fmt.Errorf("パラメータを用いた算術計算に失敗しました: %v", err)
 	}
 
-	return mcp.FormatNumberResult(result), nil
+	return mcpInfra.FormatNumberResult(result), nil
 }
 
-func handleToCalculateWithArray(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleToCalculateWithArray(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	op, err := request.RequireString("operation")
 	if err != nil {
 		return nil, err
@@ -56,10 +57,10 @@ func handleToCalculateWithArray(ctx context.Context, request mcp.CallToolRequest
 		return nil, fmt.Errorf("配列を用いた算術計算に失敗しました: %v", err)
 	}
 
-	return mcp.FormatNumberResult(result), nil
+	return mcpInfra.FormatNumberResult(result), nil
 }
 
-func handleToEvaluateLineCount(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleToEvaluateLineCount(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 
 	// 必須パラメータの取得
 	filePath, err := request.RequireString("file_path")
@@ -79,87 +80,87 @@ func handleToEvaluateLineCount(ctx context.Context, request mcp.CallToolRequest)
 		return nil, fmt.Errorf("配列を用いた算術計算に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(string(jsonResult)), nil
+	return mcpInfra.NewToolResultText(string(jsonResult)), nil
 }
 
 // #==============================================================#
 // ##          Servers                                           ##
 // #==============================================================#
-func setTwoNumbersInputtingCalcServer(s *server.MCPServer) *server.MCPServer {
-	tool := mcp.NewTool(
+func setTwoNumbersInputtingCalcServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	tool := mcpInfra.NewTool(
 		"calculate",
-		mcp.WithDescription("Perform basic arithmetic calculations with two numbers"),
-		mcp.WithString("operation",
-			mcp.Required(),
-			mcp.Description("The arithmetic operation to perform"),
-			mcp.Enum("add", "subtract", "multiply", "divide"),
+		mcpInfra.WithDescription("Perform basic arithmetic calculations with two numbers"),
+		mcpInfra.WithString("operation",
+			mcpInfra.Required(),
+			mcpInfra.Description("The arithmetic operation to perform"),
+			mcpInfra.Enum("add", "subtract", "multiply", "divide"),
 		),
-		mcp.WithNumber("x",
-			mcp.Required(),
-			mcp.Description("First number"),
+		mcpInfra.WithNumber("x",
+			mcpInfra.Required(),
+			mcpInfra.Description("First number"),
 		),
-		mcp.WithNumber("y",
-			mcp.Required(),
-			mcp.Description("Second number"),
+		mcpInfra.WithNumber("y",
+			mcpInfra.Required(),
+			mcpInfra.Description("Second number"),
 		),
 	)
-	s.AddTool(tool, handleToCalculate)
+	mcpInfra.AddTool(s, tool, handleToCalculate)
 
-	toolWithArray := mcp.NewTool(
+	toolWithArray := mcpInfra.NewTool(
 		"calculate_with_multiple_numbers",
-		mcp.WithDescription("Perform basic arithmetic calculations with multiple numbers"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Perform basic arithmetic calculations with multiple numbers"),
+		mcpInfra.WithString(
 			"operation",
-			mcp.Required(),
-			mcp.Description("The arithmetic operation to perform with multiple numbers"),
-			mcp.Enum("sum"),
+			mcpInfra.Required(),
+			mcpInfra.Description("The arithmetic operation to perform with multiple numbers"),
+			mcpInfra.Enum("sum"),
 		),
-		mcp.WithArray(
+		mcpInfra.WithArray(
 			"numbers",
-			mcp.Required(),
-			mcp.Description("Multiple numbers"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Multiple numbers"),
 		),
 	)
-	s.AddTool(toolWithArray, handleToCalculateWithArray)
+	mcpInfra.AddTool(s, toolWithArray, handleToCalculateWithArray)
 
 	return s
 }
 
 // setFileLineCountEvaluatorServer はファイルの行数評価ツールを提供するMCPサーバを設定します
-func setFileLineCountEvaluatorServer(s *server.MCPServer) *server.MCPServer {
+func setFileLineCountEvaluatorServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 
 	// ツール: ファイルの行数評価
-	tool := mcp.NewTool(
+	tool := mcpInfra.NewTool(
 		"evaluate_line_count",
-		mcp.WithDescription("ファイルの行数が指定された閾値より大きいかどうかを評価します"),
-		mcp.WithString(
+		mcpInfra.WithDescription("ファイルの行数が指定された閾値より大きいかどうかを評価します"),
+		mcpInfra.WithString(
 			"file_path",
-			mcp.Required(),
-			mcp.Description("評価するファイルの絶対パス"),
+			mcpInfra.Required(),
+			mcpInfra.Description("評価するファイルの絶対パス"),
 		),
-		mcp.WithNumber(
+		mcpInfra.WithNumber(
 			"threshold",
-			mcp.Required(),
-			mcp.Description("比較する行数の閾値"),
+			mcpInfra.Required(),
+			mcpInfra.Description("比較する行数の閾値"),
 		),
 	)
-	s.AddTool(tool, handleToEvaluateLineCount)
+	mcpInfra.AddTool(s, tool, handleToEvaluateLineCount)
 
 	return s
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt(
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt(
 		"system_prompt_01",
-		mcp.WithPromptDescription("This is an arithmetic calculator prompt"),
+		mcpInfra.WithPromptDescription("This is an arithmetic calculator prompt"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for arithmetic calculator.",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("You use this accurate calculator well."),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("You use this accurate calculator well."),
 				},
 			},
 		}, nil
@@ -167,13 +168,13 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 	return s
 }
 
-func createArithCalcServer() *server.MCPServer {
-	s := server.NewMCPServer(
+func createArithCalcServer() *mcpInfraUsecases.MCPServer {
+	s := mcpInfra.NewMCPServer(
 		"Arithmetic Calculator",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 	s = setTwoNumbersInputtingCalcServer(s)
 	s = setFileLineCountEvaluatorServer(s)
@@ -183,7 +184,7 @@ func createArithCalcServer() *server.MCPServer {
 
 func BuildArithCalculatorServer() {
 	s := createArithCalcServer()
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

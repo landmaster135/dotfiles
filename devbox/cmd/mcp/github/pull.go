@@ -3,10 +3,9 @@ package github
 import (
 	"context"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/github/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // PullRequestHandler はPull Request関連のMCPハンドラーを管理します
@@ -22,7 +21,7 @@ func NewPullRequestHandler(token string) *PullRequestHandler {
 }
 
 // handleToCreatePullRequest は新しいプルリクエストを作成して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToCreatePullRequest(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToCreatePullRequest(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -52,11 +51,11 @@ func (h *PullRequestHandler) handleToCreatePullRequest(ctx context.Context, requ
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToCreatePullRequestReview はプルリクエストにレビューを作成して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToCreatePullRequestReview(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToCreatePullRequestReview(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -78,11 +77,11 @@ func (h *PullRequestHandler) handleToCreatePullRequestReview(ctx context.Context
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToMergePullRequest はプルリクエストをマージして、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToMergePullRequest(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToMergePullRequest(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -105,11 +104,11 @@ func (h *PullRequestHandler) handleToMergePullRequest(ctx context.Context, reque
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToGetPullRequestFiles はプルリクエストで変更されたファイル一覧を取得して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToGetPullRequestFiles(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToGetPullRequestFiles(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -128,11 +127,11 @@ func (h *PullRequestHandler) handleToGetPullRequestFiles(ctx context.Context, re
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToGetPullRequestStatus はプルリクエストのステータスを取得して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToGetPullRequestStatus(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToGetPullRequestStatus(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -151,11 +150,11 @@ func (h *PullRequestHandler) handleToGetPullRequestStatus(ctx context.Context, r
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToUpdatePullRequestBranch はプルリクエストのブランチを更新して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToUpdatePullRequestBranch(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToUpdatePullRequestBranch(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -176,11 +175,11 @@ func (h *PullRequestHandler) handleToUpdatePullRequestBranch(ctx context.Context
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToGetPullRequestComments はプルリクエストのコメントを取得して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToGetPullRequestComments(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToGetPullRequestComments(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -199,11 +198,11 @@ func (h *PullRequestHandler) handleToGetPullRequestComments(ctx context.Context,
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToGetPullRequestReviews はプルリクエストのレビューを取得して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToGetPullRequestReviews(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToGetPullRequestReviews(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -222,11 +221,11 @@ func (h *PullRequestHandler) handleToGetPullRequestReviews(ctx context.Context, 
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToListPullRequests はリポジトリのプルリクエスト一覧を取得して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToListPullRequests(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToListPullRequests(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -249,11 +248,11 @@ func (h *PullRequestHandler) handleToListPullRequests(ctx context.Context, reque
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToCreatePullRequestWithCurrentBranch は指定されたリポジトリパスの現在のブランチを使用してプルリクエストを作成して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToCreatePullRequestWithCurrentBranch(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToCreatePullRequestWithCurrentBranch(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -283,11 +282,11 @@ func (h *PullRequestHandler) handleToCreatePullRequestWithCurrentBranch(ctx cont
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // handleToUpdatePullRequest は既存のプルリクエストのタイトルと本文を更新して、結果をJSON形式で返します
-func (h *PullRequestHandler) handleToUpdatePullRequest(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (h *PullRequestHandler) handleToUpdatePullRequest(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	owner, err := request.RequireString("owner")
 	if err != nil {
 		return nil, err
@@ -309,285 +308,285 @@ func (h *PullRequestHandler) handleToUpdatePullRequest(ctx context.Context, requ
 		return nil, err
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // setGitHubPullRequestServer は受け取ったMCPサーバにGitHubプルリクエスト用のツールを付与して、そのMCPサーバを返します。
-func setGitHubPullRequestServer(token string, s *server.MCPServer) *server.MCPServer {
+func setGitHubPullRequestServer(token string, s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 	// PullRequestHandlerを初期化
 	handler := NewPullRequestHandler(token)
 
 	// ツール1: プルリクエストの作成
-	createPullRequestTool := mcp.NewTool("create_pull_request",
-		mcp.WithDescription("Create a new pull request in a GitHub repository"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	createPullRequestTool := mcpInfra.NewTool("create_pull_request",
+		mcpInfra.WithDescription("Create a new pull request in a GitHub repository"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithString("title",
-			mcp.Required(),
-			mcp.Description("Pull request title"),
+		mcpInfra.WithString("title",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request title"),
 		),
-		mcp.WithString("head",
-			mcp.Required(),
-			mcp.Description("The name of the branch where your changes are implemented"),
+		mcpInfra.WithString("head",
+			mcpInfra.Required(),
+			mcpInfra.Description("The name of the branch where your changes are implemented"),
 		),
-		mcp.WithString("base",
-			mcp.Required(),
-			mcp.Description("The name of the branch you want the changes pulled into"),
+		mcpInfra.WithString("base",
+			mcpInfra.Required(),
+			mcpInfra.Description("The name of the branch you want the changes pulled into"),
 		),
-		mcp.WithString("body",
-			mcp.Description("Pull request body"),
+		mcpInfra.WithString("body",
+			mcpInfra.Description("Pull request body"),
 		),
-		mcp.WithBoolean("draft",
-			mcp.Description("Whether to create a draft pull request"),
+		mcpInfra.WithBoolean("draft",
+			mcpInfra.Description("Whether to create a draft pull request"),
 		),
 	)
-	s.AddTool(createPullRequestTool, handler.handleToCreatePullRequest)
+	mcpInfra.AddTool(s, createPullRequestTool, handler.handleToCreatePullRequest)
 
 	// ツール2: プルリクエストレビューの作成
-	createPullRequestReviewTool := mcp.NewTool("create_pull_request_review",
-		mcp.WithDescription("Create a review on a pull request"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	createPullRequestReviewTool := mcpInfra.NewTool("create_pull_request_review",
+		mcpInfra.WithDescription("Create a review on a pull request"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("pull_number",
-			mcp.Required(),
-			mcp.Description("Pull request number"),
+		mcpInfra.WithNumber("pull_number",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request number"),
 		),
-		mcp.WithString("event",
-			mcp.Description("Review event: APPROVE, REQUEST_CHANGES, COMMENT"),
-			mcp.Enum("APPROVE", "REQUEST_CHANGES", "COMMENT"),
+		mcpInfra.WithString("event",
+			mcpInfra.Description("Review event: APPROVE, REQUEST_CHANGES, COMMENT"),
+			mcpInfra.Enum("APPROVE", "REQUEST_CHANGES", "COMMENT"),
 		),
-		mcp.WithString("body",
-			mcp.Description("Review body"),
+		mcpInfra.WithString("body",
+			mcpInfra.Description("Review body"),
 		),
 	)
-	s.AddTool(createPullRequestReviewTool, handler.handleToCreatePullRequestReview)
+	mcpInfra.AddTool(s, createPullRequestReviewTool, handler.handleToCreatePullRequestReview)
 
 	// ツール3: プルリクエストのマージ
-	mergePullRequestTool := mcp.NewTool("merge_pull_request",
-		mcp.WithDescription("Merge a pull request"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	mergePullRequestTool := mcpInfra.NewTool("merge_pull_request",
+		mcpInfra.WithDescription("Merge a pull request"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("pull_number",
-			mcp.Required(),
-			mcp.Description("Pull request number"),
+		mcpInfra.WithNumber("pull_number",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request number"),
 		),
-		mcp.WithString("commit_title",
-			mcp.Description("Title for the automatic commit message"),
+		mcpInfra.WithString("commit_title",
+			mcpInfra.Description("Title for the automatic commit message"),
 		),
-		mcp.WithString("commit_message",
-			mcp.Description("Extra detail to append to automatic commit message"),
+		mcpInfra.WithString("commit_message",
+			mcpInfra.Description("Extra detail to append to automatic commit message"),
 		),
-		mcp.WithString("merge_method",
-			mcp.Description("Merge method to use: merge, squash, rebase"),
-			mcp.Enum("merge", "squash", "rebase"),
+		mcpInfra.WithString("merge_method",
+			mcpInfra.Description("Merge method to use: merge, squash, rebase"),
+			mcpInfra.Enum("merge", "squash", "rebase"),
 		),
 	)
-	s.AddTool(mergePullRequestTool, handler.handleToMergePullRequest)
+	mcpInfra.AddTool(s, mergePullRequestTool, handler.handleToMergePullRequest)
 
 	// ツール4: プルリクエストのファイル一覧取得
-	getPullRequestFilesTool := mcp.NewTool("get_pull_request_files",
-		mcp.WithDescription("Get the list of files changed in a pull request"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	getPullRequestFilesTool := mcpInfra.NewTool("get_pull_request_files",
+		mcpInfra.WithDescription("Get the list of files changed in a pull request"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("pull_number",
-			mcp.Required(),
-			mcp.Description("Pull request number"),
+		mcpInfra.WithNumber("pull_number",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request number"),
 		),
 	)
-	s.AddTool(getPullRequestFilesTool, handler.handleToGetPullRequestFiles)
+	mcpInfra.AddTool(s, getPullRequestFilesTool, handler.handleToGetPullRequestFiles)
 
 	// ツール5: プルリクエストのステータス取得
-	getPullRequestStatusTool := mcp.NewTool("get_pull_request_status",
-		mcp.WithDescription("Get the combined status of all status checks for a pull request"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	getPullRequestStatusTool := mcpInfra.NewTool("get_pull_request_status",
+		mcpInfra.WithDescription("Get the combined status of all status checks for a pull request"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("pull_number",
-			mcp.Required(),
-			mcp.Description("Pull request number"),
+		mcpInfra.WithNumber("pull_number",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request number"),
 		),
 	)
-	s.AddTool(getPullRequestStatusTool, handler.handleToGetPullRequestStatus)
+	mcpInfra.AddTool(s, getPullRequestStatusTool, handler.handleToGetPullRequestStatus)
 
 	// ツール6: プルリクエストブランチの更新
-	updatePullRequestBranchTool := mcp.NewTool("update_pull_request_branch",
-		mcp.WithDescription("Update a pull request branch with the latest changes from the base branch"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	updatePullRequestBranchTool := mcpInfra.NewTool("update_pull_request_branch",
+		mcpInfra.WithDescription("Update a pull request branch with the latest changes from the base branch"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("pull_number",
-			mcp.Required(),
-			mcp.Description("Pull request number"),
+		mcpInfra.WithNumber("pull_number",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request number"),
 		),
-		mcp.WithString("expected_head_sha",
-			mcp.Description("The expected SHA of the pull request head"),
+		mcpInfra.WithString("expected_head_sha",
+			mcpInfra.Description("The expected SHA of the pull request head"),
 		),
 	)
-	s.AddTool(updatePullRequestBranchTool, handler.handleToUpdatePullRequestBranch)
+	mcpInfra.AddTool(s, updatePullRequestBranchTool, handler.handleToUpdatePullRequestBranch)
 
 	// ツール7: プルリクエストコメントの取得
-	getPullRequestCommentsTool := mcp.NewTool("get_pull_request_comments",
-		mcp.WithDescription("Get the review comments on a pull request"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	getPullRequestCommentsTool := mcpInfra.NewTool("get_pull_request_comments",
+		mcpInfra.WithDescription("Get the review comments on a pull request"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("pull_number",
-			mcp.Required(),
-			mcp.Description("Pull request number"),
+		mcpInfra.WithNumber("pull_number",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request number"),
 		),
 	)
-	s.AddTool(getPullRequestCommentsTool, handler.handleToGetPullRequestComments)
+	mcpInfra.AddTool(s, getPullRequestCommentsTool, handler.handleToGetPullRequestComments)
 
 	// ツール8: プルリクエストレビューの取得
-	getPullRequestReviewsTool := mcp.NewTool("get_pull_request_reviews",
-		mcp.WithDescription("Get the reviews on a pull request"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	getPullRequestReviewsTool := mcpInfra.NewTool("get_pull_request_reviews",
+		mcpInfra.WithDescription("Get the reviews on a pull request"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("pull_number",
-			mcp.Required(),
-			mcp.Description("Pull request number"),
+		mcpInfra.WithNumber("pull_number",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request number"),
 		),
 	)
-	s.AddTool(getPullRequestReviewsTool, handler.handleToGetPullRequestReviews)
+	mcpInfra.AddTool(s, getPullRequestReviewsTool, handler.handleToGetPullRequestReviews)
 
 	// ツール9: プルリクエスト一覧の取得
-	listPullRequestsTool := mcp.NewTool("list_pull_requests",
-		mcp.WithDescription("List and filter repository pull requests"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	listPullRequestsTool := mcpInfra.NewTool("list_pull_requests",
+		mcpInfra.WithDescription("List and filter repository pull requests"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithString("state",
-			mcp.Description("Pull request state: open, closed, or all (default: open)"),
-			mcp.Enum("open", "closed", "all"),
+		mcpInfra.WithString("state",
+			mcpInfra.Description("Pull request state: open, closed, or all (default: open)"),
+			mcpInfra.Enum("open", "closed", "all"),
 		),
-		mcp.WithString("sort",
-			mcp.Description("Sort field: created, updated, popularity, long-running (default: created)"),
-			mcp.Enum("created", "updated", "popularity", "long-running"),
+		mcpInfra.WithString("sort",
+			mcpInfra.Description("Sort field: created, updated, popularity, long-running (default: created)"),
+			mcpInfra.Enum("created", "updated", "popularity", "long-running"),
 		),
-		mcp.WithString("direction",
-			mcp.Description("Sort direction: asc or desc (default: desc)"),
-			mcp.Enum("asc", "desc"),
+		mcpInfra.WithString("direction",
+			mcpInfra.Description("Sort direction: asc or desc (default: desc)"),
+			mcpInfra.Enum("asc", "desc"),
 		),
-		mcp.WithNumber("per_page",
-			mcp.Description("Results per page (default: 30, max: 100)"),
+		mcpInfra.WithNumber("per_page",
+			mcpInfra.Description("Results per page (default: 30, max: 100)"),
 		),
-		mcp.WithNumber("page",
-			mcp.Description("Page number (default: 1)"),
+		mcpInfra.WithNumber("page",
+			mcpInfra.Description("Page number (default: 1)"),
 		),
-		mcp.WithString("head",
-			mcp.Description("Filter by head user or head organization and branch name in the format of 'user:ref-name' or 'organization:ref-name'"),
+		mcpInfra.WithString("head",
+			mcpInfra.Description("Filter by head user or head organization and branch name in the format of 'user:ref-name' or 'organization:ref-name'"),
 		),
-		mcp.WithString("base",
-			mcp.Description("Filter by base branch name"),
+		mcpInfra.WithString("base",
+			mcpInfra.Description("Filter by base branch name"),
 		),
 	)
-	s.AddTool(listPullRequestsTool, handler.handleToListPullRequests)
+	mcpInfra.AddTool(s, listPullRequestsTool, handler.handleToListPullRequests)
 
 	// ツール10: 現在のブランチを使用したプルリクエストの作成
-	createPullRequestWithCurrentBranchTool := mcp.NewTool("create_pull_request_with_current_branch",
-		mcp.WithDescription("Create a new pull request using the current Git branch from specified repository path"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	createPullRequestWithCurrentBranchTool := mcpInfra.NewTool("create_pull_request_with_current_branch",
+		mcpInfra.WithDescription("Create a new pull request using the current Git branch from specified repository path"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithString("title",
-			mcp.Required(),
-			mcp.Description("Pull request title"),
+		mcpInfra.WithString("title",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request title"),
 		),
-		mcp.WithString("base",
-			mcp.Required(),
-			mcp.Description("The name of the branch you want the changes pulled into"),
+		mcpInfra.WithString("base",
+			mcpInfra.Required(),
+			mcpInfra.Description("The name of the branch you want the changes pulled into"),
 		),
-		mcp.WithString("repo_path",
-			mcp.Required(),
-			mcp.Description("Absolute path to the local Git repository"),
+		mcpInfra.WithString("repo_path",
+			mcpInfra.Required(),
+			mcpInfra.Description("Absolute path to the local Git repository"),
 		),
-		mcp.WithString("body",
-			mcp.Description("Pull request body"),
+		mcpInfra.WithString("body",
+			mcpInfra.Description("Pull request body"),
 		),
-		mcp.WithBoolean("draft",
-			mcp.Description("Whether to create a draft pull request"),
+		mcpInfra.WithBoolean("draft",
+			mcpInfra.Description("Whether to create a draft pull request"),
 		),
 	)
-	s.AddTool(createPullRequestWithCurrentBranchTool, handler.handleToCreatePullRequestWithCurrentBranch)
+	mcpInfra.AddTool(s, createPullRequestWithCurrentBranchTool, handler.handleToCreatePullRequestWithCurrentBranch)
 
 	// ツール11: プルリクエストの更新
-	updatePullRequestTool := mcp.NewTool("update_pull_request",
-		mcp.WithDescription("Update an existing pull request in a GitHub repository"),
-		mcp.WithString("owner",
-			mcp.Required(),
-			mcp.Description("Repository owner"),
+	updatePullRequestTool := mcpInfra.NewTool("update_pull_request",
+		mcpInfra.WithDescription("Update an existing pull request in a GitHub repository"),
+		mcpInfra.WithString("owner",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository owner"),
 		),
-		mcp.WithString("repo",
-			mcp.Required(),
-			mcp.Description("Repository name"),
+		mcpInfra.WithString("repo",
+			mcpInfra.Required(),
+			mcpInfra.Description("Repository name"),
 		),
-		mcp.WithNumber("pull_number",
-			mcp.Required(),
-			mcp.Description("Pull request number"),
+		mcpInfra.WithNumber("pull_number",
+			mcpInfra.Required(),
+			mcpInfra.Description("Pull request number"),
 		),
-		mcp.WithString("title",
-			mcp.Description("New pull request title"),
+		mcpInfra.WithString("title",
+			mcpInfra.Description("New pull request title"),
 		),
-		mcp.WithString("body",
-			mcp.Description("New pull request body"),
+		mcpInfra.WithString("body",
+			mcpInfra.Description("New pull request body"),
 		),
 	)
-	s.AddTool(updatePullRequestTool, handler.handleToUpdatePullRequest)
+	mcpInfra.AddTool(s, updatePullRequestTool, handler.handleToUpdatePullRequest)
 
 	return s
 }

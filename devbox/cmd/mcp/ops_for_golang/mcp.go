@@ -4,16 +4,17 @@ import (
 	"context"
 	"fmt"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/ops_for_golang/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 // #==============================================================#
 // ##          Handlers                                          ##
 // #==============================================================#
-func handleTestCoverage(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleTestCoverage(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	directory, err := request.RequireString("directory")
 	if err != nil {
 		return nil, err
@@ -28,10 +29,10 @@ func handleTestCoverage(ctx context.Context, request mcp.CallToolRequest) (*mcp.
 		return nil, fmt.Errorf("テストカバレッジの実行に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
-func handleTestCoverageProject(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleTestCoverageProject(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	directory, err := request.RequireString("directory")
 	if err != nil {
 		return nil, err
@@ -44,10 +45,10 @@ func handleTestCoverageProject(ctx context.Context, request mcp.CallToolRequest)
 		return nil, fmt.Errorf("プロジェクト全体のテストカバレッジの実行に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
-func handleCoverageFunc(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleCoverageFunc(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	coverageFile, err := request.RequireString("coverage_file")
 	if err != nil {
 		return nil, err
@@ -62,10 +63,10 @@ func handleCoverageFunc(ctx context.Context, request mcp.CallToolRequest) (*mcp.
 		return nil, fmt.Errorf("カバレッジ関数情報の取得に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
-func handleGoRun(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleGoRun(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	executionFile, err := request.RequireString("execution_file")
 	if err != nil {
 		return nil, err
@@ -85,93 +86,93 @@ func handleGoRun(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToo
 		return nil, fmt.Errorf("go runの実行に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(result), nil
+	return mcpInfra.NewToolResultText(result), nil
 }
 
 // #==============================================================#
 // ##          Servers                                           ##
 // #==============================================================#
-func setGolangOpsServer(s *server.MCPServer) *server.MCPServer {
+func setGolangOpsServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 	// ツール: テストカバレッジ取得
-	testCoverageTool := mcp.NewTool(
+	testCoverageTool := mcpInfra.NewTool(
 		"golang_test_coverage",
-		mcp.WithDescription("Get test coverage for Go development (`go test -cover ./...`)"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Get test coverage for Go development (`go test -cover ./...`)"),
+		mcpInfra.WithString(
 			"directory",
-			mcp.Required(),
-			mcp.Description("Absolute path to the target directory"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Absolute path to the target directory"),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"grep_pattern",
-			mcp.Description("Regular expression pattern for output filtering (optional)"),
+			mcpInfra.Description("Regular expression pattern for output filtering (optional)"),
 		),
 	)
-	s.AddTool(testCoverageTool, handleTestCoverage)
+	mcpInfra.AddTool(s, testCoverageTool, handleTestCoverage)
 
 	// ツール: プロジェクト全体のテストカバレッジ取得
-	testCoverageProjectTool := mcp.NewTool(
+	testCoverageProjectTool := mcpInfra.NewTool(
 		"golang_test_coverage_project",
-		mcp.WithDescription("Get project-wide test coverage and generate HTML report for Go development (requires go.mod in target directory)"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Get project-wide test coverage and generate HTML report for Go development (requires go.mod in target directory)"),
+		mcpInfra.WithString(
 			"directory",
-			mcp.Required(),
-			mcp.Description("Absolute path to the project directory (must contain go.mod)"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Absolute path to the project directory (must contain go.mod)"),
 		),
 	)
-	s.AddTool(testCoverageProjectTool, handleTestCoverageProject)
+	mcpInfra.AddTool(s, testCoverageProjectTool, handleTestCoverageProject)
 
 	// ツール: カバレッジファイルから関数情報取得
-	coverageFuncTool := mcp.NewTool(
+	coverageFuncTool := mcpInfra.NewTool(
 		"golang_coverage_func",
-		mcp.WithDescription("Display function-level coverage information from coverage file (`go tool cover -func=coverage.out`)"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Display function-level coverage information from coverage file (`go tool cover -func=coverage.out`)"),
+		mcpInfra.WithString(
 			"coverage_file",
-			mcp.Required(),
-			mcp.Description("Absolute path to the coverage file (e.g., coverage.out). The directory containing  that coverage file also must contain go.mod."),
+			mcpInfra.Required(),
+			mcpInfra.Description("Absolute path to the coverage file (e.g., coverage.out). The directory containing  that coverage file also must contain go.mod."),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"grep_pattern",
-			mcp.Description("Regular expression pattern for output filtering (optional)"),
+			mcpInfra.Description("Regular expression pattern for output filtering (optional)"),
 		),
 	)
-	s.AddTool(coverageFuncTool, handleCoverageFunc)
+	mcpInfra.AddTool(s, coverageFuncTool, handleCoverageFunc)
 
 	// ツール: go run実行
-	goRunTool := mcp.NewTool(
+	goRunTool := mcpInfra.NewTool(
 		"golang_run",
-		mcp.WithDescription("Execute CLI tools for Go development (`go run`)"),
-		mcp.WithString(
+		mcpInfra.WithDescription("Execute CLI tools for Go development (`go run`)"),
+		mcpInfra.WithString(
 			"execution_file",
-			mcp.Required(),
-			mcp.Description("Absolute path to the Go file to execute (e.g., /path/to/main.go)"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Absolute path to the Go file to execute (e.g., /path/to/main.go)"),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"root_directory",
-			mcp.Required(),
-			mcp.Description("Absolute path to the root directory where go run command should be executed"),
+			mcpInfra.Required(),
+			mcpInfra.Description("Absolute path to the root directory where go run command should be executed"),
 		),
-		mcp.WithString(
+		mcpInfra.WithString(
 			"parameters",
-			mcp.Description("Runtime parameters (optional)"),
+			mcpInfra.Description("Runtime parameters (optional)"),
 		),
 	)
-	s.AddTool(goRunTool, handleGoRun)
+	mcpInfra.AddTool(s, goRunTool, handleGoRun)
 
 	return s
 }
 
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt(
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt(
 		"golang_ops_prompt",
-		mcp.WithPromptDescription("Go開発用操作ツールのシステムプロンプト"),
+		mcpInfra.WithPromptDescription("Go開発用操作ツールのシステムプロンプト"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "Go開発でよく使用するコマンドを効率的に実行するためのツールです。",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role: mcp.RoleAssistant,
-					Content: mcp.NewTextContent(`このツールは、Go開発でよく実行するコマンドを自動化します。
+					Role: mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent(`このツールは、Go開発でよく実行するコマンドを自動化します。
 
 利用可能な機能:
 - golang_test_coverage: テストカバレッジ取得
@@ -187,13 +188,13 @@ grepパターンを使用して出力をフィルタリングすることも可�
 	return s
 }
 
-func createGolangOpsServer() *server.MCPServer {
-	s := server.NewMCPServer(
+func createGolangOpsServer() *mcpInfraUsecases.MCPServer {
+	s := mcpInfra.NewMCPServer(
 		"Golang Operations",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 	s = setGolangOpsServer(s)
 	s = addPromptIntoServer(s)
@@ -202,7 +203,7 @@ func createGolangOpsServer() *server.MCPServer {
 
 func BuildGolangOpsServer() {
 	s := createGolangOpsServer()
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

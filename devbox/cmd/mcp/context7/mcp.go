@@ -5,19 +5,20 @@ import (
 	"encoding/json"
 	"fmt"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	"github.com/landmaster135/devbox/internal/context7/domain/models"
 	"github.com/landmaster135/devbox/internal/context7/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
+
+var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
 
 // #==============================================================#
 // ##          Handlers                                          ##
 // #==============================================================#
 
 // handleSearchLibrary はライブラリ名を検索してContext7互換IDを取得します
-func handleSearchLibrary(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleSearchLibrary(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	libraryName, err := request.RequireString("library_name")
 	if err != nil {
 		return nil, err
@@ -38,11 +39,11 @@ func handleSearchLibrary(ctx context.Context, request mcp.CallToolRequest) (*mcp
 		return nil, fmt.Errorf("検索結果のJSON変換に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(string(jsonResult)), nil
+	return mcpInfra.NewToolResultText(string(jsonResult)), nil
 }
 
 // handleGetLibraryDocs はライブラリIDからドキュメントを取得します
-func handleGetLibraryDocs(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleGetLibraryDocs(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	libraryID, err := request.RequireString("library_id")
 	if err != nil {
 		return nil, err
@@ -77,7 +78,7 @@ func handleGetLibraryDocs(ctx context.Context, request mcp.CallToolRequest) (*mc
 		return nil, fmt.Errorf("ドキュメント取得に失敗しました: %v", err)
 	}
 
-	return mcp.NewToolResultText(docs), nil
+	return mcpInfra.NewToolResultText(docs), nil
 }
 
 // #==============================================================#
@@ -85,51 +86,51 @@ func handleGetLibraryDocs(ctx context.Context, request mcp.CallToolRequest) (*mc
 // #==============================================================#
 
 // setContext7Server はContext7関連のツールをサーバーに追加します
-func setContext7Server(s *server.MCPServer) *server.MCPServer {
+func setContext7Server(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
 	// ライブラリ検索ツール
-	searchTool := mcp.NewTool(
+	searchTool := mcpInfra.NewTool(
 		"search_library",
-		mcp.WithDescription("Context7でライブラリを検索してContext7互換IDを取得します"),
-		mcp.WithString("library_name",
-			mcp.Required(),
-			mcp.Description("検索するライブラリ名（例: react, next.js）"),
+		mcpInfra.WithDescription("Context7でライブラリを検索してContext7互換IDを取得します"),
+		mcpInfra.WithString("library_name",
+			mcpInfra.Required(),
+			mcpInfra.Description("検索するライブラリ名（例: react, next.js）"),
 		),
 	)
-	s.AddTool(searchTool, handleSearchLibrary)
+	mcpInfra.AddTool(s, searchTool, handleSearchLibrary)
 
 	// ドキュメント取得ツール
-	docsTool := mcp.NewTool(
+	docsTool := mcpInfra.NewTool(
 		"get_library_docs",
-		mcp.WithDescription("Context7互換ライブラリIDからドキュメントを取得します"),
-		mcp.WithString("library_id",
-			mcp.Required(),
-			mcp.Description("Context7互換ライブラリID（例: /facebook/react）"),
+		mcpInfra.WithDescription("Context7互換ライブラリIDからドキュメントを取得します"),
+		mcpInfra.WithString("library_id",
+			mcpInfra.Required(),
+			mcpInfra.Description("Context7互換ライブラリID（例: /facebook/react）"),
 		),
-		mcp.WithString("topic",
-			mcp.Description("特定のトピックに焦点を当てる（例: hooks, routing）"),
+		mcpInfra.WithString("topic",
+			mcpInfra.Description("特定のトピックに焦点を当てる（例: hooks, routing）"),
 		),
-		mcp.WithNumber("tokens",
-			mcp.Description("取得する最大トークン数（デフォルト: 10000）"),
+		mcpInfra.WithNumber("tokens",
+			mcpInfra.Description("取得する最大トークン数（デフォルト: 10000）"),
 		),
 	)
-	s.AddTool(docsTool, handleGetLibraryDocs)
+	mcpInfra.AddTool(s, docsTool, handleGetLibraryDocs)
 
 	return s
 }
 
 // addPromptIntoServer はContext7用のプロンプトをサーバーに追加します
-func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
-	prompt := mcp.NewPrompt(
+func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+	prompt := mcpInfra.NewPrompt(
 		"context7_system_prompt",
-		mcp.WithPromptDescription("Context7ライブラリドキュメント取得用のシステムプロンプト"),
+		mcpInfra.WithPromptDescription("Context7ライブラリドキュメント取得用のシステムプロンプト"),
 	)
-	s.AddPrompt(prompt, func(ctx context.Context, request mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "Context7を使用してライブラリドキュメントを効果的に取得するためのシステムプロンプト",
-			Messages: []mcp.PromptMessage{
+			Messages: []mcpInfraUsecases.PromptMessage{
 				{
-					Role:    mcp.RoleAssistant,
-					Content: mcp.NewTextContent("Context7を使用して最新のライブラリドキュメントを取得し、開発者に有用な情報を提供します。まずライブラリを検索してIDを取得し、その後ドキュメントを取得してください。"),
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: mcpInfra.NewTextContent("Context7を使用して最新のライブラリドキュメントを取得し、開発者に有用な情報を提供します。まずライブラリを検索してIDを取得し、その後ドキュメントを取得してください。"),
 				},
 			},
 		}, nil
@@ -138,13 +139,13 @@ func addPromptIntoServer(s *server.MCPServer) *server.MCPServer {
 }
 
 // createContext7Server はContext7用のMCPサーバーを作成します
-func createContext7Server() *server.MCPServer {
-	s := server.NewMCPServer(
+func createContext7Server() *mcpInfraUsecases.MCPServer {
+	s := mcpInfra.NewMCPServer(
 		"Context7 Library Documentation",
 		"1.0.0",
-		server.WithResourceCapabilities(true, true),
-		server.WithPromptCapabilities(true),
-		server.WithLogging(),
+		mcpInfra.WithResourceCapabilities(true, true),
+		mcpInfra.WithPromptCapabilities(true),
+		mcpInfra.WithLogging(),
 	)
 	s = setContext7Server(s)
 	s = addPromptIntoServer(s)
@@ -154,7 +155,7 @@ func createContext7Server() *server.MCPServer {
 // BuildContext7Server はContext7用のMCPサーバーを起動します
 func BuildContext7Server() {
 	s := createContext7Server()
-	if err := server.ServeStdio(s); err != nil {
+	if err := mcpInfra.ServeStdio(s); err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }

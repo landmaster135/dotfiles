@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
 )
 
 // HTTPClient インターフェースを定義
@@ -39,10 +39,10 @@ func (e *GitHubError) Error() string {
 }
 
 // ヘルパー関数: 結果をJSON形式で返却
-func returnJSONResult(result interface{}) (*mcp.CallToolResult, error) {
+func returnJSONResult(result interface{}) (*mcpInfraUsecases.CallToolResult, error) {
 	jsonResult, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return nil, err
 	}
-	return mcp.NewToolResultText(string(jsonResult)), nil
+	return mcpInfra.NewToolResultText(string(jsonResult)), nil
 }
