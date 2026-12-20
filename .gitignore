@@ -217,5 +217,7 @@ docker-compose.yml
 **/docker-compose.yml
 **/.env
 
-### agent ###
+### agents ###
 .codex
+agent-work/*
+!agent-work/.gitkeep
