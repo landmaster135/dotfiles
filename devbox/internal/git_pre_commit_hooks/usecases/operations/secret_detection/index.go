@@ -93,6 +93,16 @@ func ScanExcluding(content string, additional map[int][][2]int) []common.Finding
 					break
 				}
 			}
+			if reason == "" && strings.HasPrefix(value, "/home/user/") {
+				offset := len("/home/user/")
+				for part := range strings.SplitSeq(value[offset:], "/") {
+					if len(part) >= minSecretLength && isHighEntropy(entropy(part)) {
+						findings = append(findings, common.Finding{Line: lineNo + 1, Column: span[0] + offset + 1, Value: part, Reason: "high entropy"})
+					}
+					offset += len(part) + 1
+				}
+				continue
+			}
 			if reason == "" && isHighEntropy(entropy(value)) {
 				reason = "high entropy"
 			}

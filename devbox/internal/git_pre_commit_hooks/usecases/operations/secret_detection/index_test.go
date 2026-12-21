@@ -139,6 +139,27 @@ func TestScanSecrets_PrefixContext(t *testing.T) {
 	}
 }
 
+func TestScanSecrets_UserHomePath(t *testing.T) {
+	path := "/home/user/dotfiles/devbox/pkg/bin/mcp/linux_amd64/devbox-mcp-tools"
+	if got := Scan("command = \"" + path + "\""); len(got) != 0 {
+		t.Fatalf("ordinary path: %#v", got)
+	}
+	value := randomValue()
+	line := "command = \"/home/user/dotfiles/" + value + "/tool\""
+	got := Scan(line)
+	if len(got) != 1 || got[0].Value != value || got[0].Column != strings.Index(line, value)+1 {
+		t.Fatalf("path component: %#v", got)
+	}
+	known := "sk-" + strings.Repeat("A", 48)
+	got = Scan("command = \"/home/user/dotfiles/" + known + "/tool\"")
+	if len(got) != 1 || got[0].Reason != "known secret pattern" {
+		t.Fatalf("known secret: %#v", got)
+	}
+	if len(home_paths.Scan("/home/private/dotfiles/tool")) != 1 {
+		t.Fatal("forbidden home path not detected")
+	}
+}
+
 func TestScanSecrets_Boundaries(t *testing.T) {
 	value := randomValue()
 	for _, tc := range []struct {
