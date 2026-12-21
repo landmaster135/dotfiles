@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Usage: sync_nas.sh [options] <operation> [target-dir | date-prefix]
 #   operation:  init | dryrun | run | check | grep | tail | ls
-#   -t <n>  --transfers の値 (デフォルト: 4)
-#   -m <n>  --multi-thread-streams の値 (デフォルト: 4)
-#   -c <n>  --checkers の値 (デフォルト: 8)
+#   -t <n>  --transfers の値 (デフォルト: 2)
+#   -m <n>  --multi-thread-streams の値 (デフォルト: 2)
 #   -n <n>  nice -n の値 (デフォルト: 指定なし、省略時は nice なし)
+#   --src-base <path> コピー元のベースディレクトリ (必須)
+#   --dst-base <path> コピー先のベースディレクトリ (必須)
+#   --log-file <path> ログファイル (必須)
 set -euo pipefail
 
 # ── デフォルト値 ─────────────────────────────────────────
@@ -12,28 +14,45 @@ TRANSFERS=2
 MULTI_THREAD_STREAMS=2
 CHECKERS=1
 NICE_VAL=""
+SRC_BASE=""
+DST_BASE=""
+LOG_FILE=""
 
 # ── オプション解析 ────────────────────────────────────────
-while getopts ":t:m:n:" opt; do
-  case "${opt}" in
-    t) TRANSFERS="${OPTARG}" ;;
-    m) MULTI_THREAD_STREAMS="${OPTARG}" ;;
-    # c) CHECKERS="${OPTARG}" ;;   # CPU使用率が上がるので1に固定
-    n) NICE_VAL="${OPTARG}" ;;
-    :) echo "Error: -${OPTARG} には値が必要です" >&2; exit 1 ;;
-    \?) echo "Error: 不明なオプション: -${OPTARG}" >&2; exit 1 ;;
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -t|-m|-n|--src-base|--dst-base|--log-file)
+      if [[ $# -lt 2 || -z "$2" ]] || { [[ "$2" == -* ]] && ! { [[ "$1" == -n && "$2" =~ ^-[0-9]+$ ]]; }; }; then
+        echo "Error: $1 には値が必要です" >&2
+        exit 1
+      fi
+      case "$1" in
+        -t) TRANSFERS="$2" ;;
+        -m) MULTI_THREAD_STREAMS="$2" ;;
+        -n) NICE_VAL="$2" ;;
+        --src-base) SRC_BASE="$2" ;;
+        --dst-base) DST_BASE="$2" ;;
+        --log-file) LOG_FILE="$2" ;;
+      esac
+      shift 2
+      ;;
+    -t?*) TRANSFERS="${1#-t}"; shift ;;
+    -m?*) MULTI_THREAD_STREAMS="${1#-m}"; shift ;;
+    -n?*) NICE_VAL="${1#-n}"; shift ;;
+    --) shift; break ;;
+    -*) echo "Error: 不明なオプション: $1" >&2; exit 1 ;;
+    *) break ;;
   esac
 done
-shift $((OPTIND - 1))
 
 # ── 設定 ────────────────────────────────────────────────
 OPERATION="${1:-}"
 TARGET_DIR="${2:-}"
-SRC_BASE="/mnt/hdd11/nas_volume"
-DST_BASE="/mnt/hdd01/nas_volume"
+: "${SRC_BASE:?Error: --src-base でコピー元のベースディレクトリを指定してください}"
+: "${DST_BASE:?Error: --dst-base でコピー先のベースディレクトリを指定してください}"
+: "${LOG_FILE:?Error: --log-file でログファイルを指定してください}"
 SRC="${SRC_BASE}/${TARGET_DIR}"
 DST="${DST_BASE}/${TARGET_DIR}"
-LOG_FILE="rclone.log"
 # nice コマンドプレフィックス (NICE_VAL が空なら素の rclone)
 if [[ -n "${NICE_VAL}" ]]; then
   RCLONE_CMD=(nice -n "${NICE_VAL}" rclone)
@@ -58,10 +77,12 @@ usage() {
 Usage: $0 [options] <operation> [target-dir | date-prefix]
 
 Options:
-  -t <n>  --transfers の値 (デフォルト: 4)
-  -m <n>  --multi-thread-streams の値 (デフォルト: 4)
-  -c <n>  --checkers の値 (デフォルト: 8)
+  -t <n>  --transfers の値 (デフォルト: 2)
+  -m <n>  --multi-thread-streams の値 (デフォルト: 2)
   -n <n>  nice -n の値 (デフォルト: 指定なし、省略時は nice なし)
+  --src-base <path>  コピー元のベースディレクトリ (必須)
+  --dst-base <path>  コピー先のベースディレクトリ (必須)
+  --log-file <path>  ログファイル (必須)
 
 Operations:
   init    コピー先ディレクトリの作成・権限設定
@@ -82,19 +103,9 @@ grep の date-prefix:
   省略すると日時フィルタなしで全件抽出
 
 Example:
-  $0 init 841_VIDEO
-  $0 dryrun 841_VIDEO
-  $0 -t 8 -m 8 dryrun 841_VIDEO
-  $0 -t 8 -c 16 run 841_VIDEO
-  $0 -n 10 run 841_VIDEO
-  $0 -n 19 -t 2 run 841_VIDEO
-  $0 -t 8 -m 8 -c 16 check 841_VIDEO
-  $0 check 841_VIDEO
-  $0 grep "2026/03/10 07:"
-  $0 grep "2026/03/10"
-  $0 grep
-  $0 tail
-  $0 ls
+  $0 --src-base /path/to/source --dst-base /path/to/destination --log-file /path/to/rclone.log dryrun 841_VIDEO
+  $0 --src-base /path/to/source --dst-base /path/to/destination --log-file /path/to/rclone.log -t 8 -m 8 run 841_VIDEO
+  $0 --src-base /path/to/source --dst-base /path/to/destination --log-file /path/to/rclone.log tail
 EOF
   exit 1
 }
