@@ -4,9 +4,9 @@
 #   -t <n>  --transfers の値 (デフォルト: 2)
 #   -m <n>  --multi-thread-streams の値 (デフォルト: 2)
 #   -n <n>  nice -n の値 (デフォルト: 指定なし、省略時は nice なし)
-#   --src-base <path> コピー元のベースディレクトリ (必須)
-#   --dst-base <path> コピー先のベースディレクトリ (必須)
-#   --log-file <path> ログファイル (必須)
+#   --src-base <path> コピー元のベースディレクトリ
+#   --dst-base <path> コピー先のベースディレクトリ
+#   --log-file <path> ログファイル
 set -euo pipefail
 
 # ── デフォルト値 ─────────────────────────────────────────
@@ -48,9 +48,6 @@ done
 # ── 設定 ────────────────────────────────────────────────
 OPERATION="${1:-}"
 TARGET_DIR="${2:-}"
-: "${SRC_BASE:?Error: --src-base でコピー元のベースディレクトリを指定してください}"
-: "${DST_BASE:?Error: --dst-base でコピー先のベースディレクトリを指定してください}"
-: "${LOG_FILE:?Error: --log-file でログファイルを指定してください}"
 SRC="${SRC_BASE}/${TARGET_DIR}"
 DST="${DST_BASE}/${TARGET_DIR}"
 # nice コマンドプレフィックス (NICE_VAL が空なら素の rclone)
@@ -80,9 +77,9 @@ Options:
   -t <n>  --transfers の値 (デフォルト: 2)
   -m <n>  --multi-thread-streams の値 (デフォルト: 2)
   -n <n>  nice -n の値 (デフォルト: 指定なし、省略時は nice なし)
-  --src-base <path>  コピー元のベースディレクトリ (必須)
-  --dst-base <path>  コピー先のベースディレクトリ (必須)
-  --log-file <path>  ログファイル (必須)
+  --src-base <path>  コピー元のベースディレクトリ
+  --dst-base <path>  コピー先のベースディレクトリ
+  --log-file <path>  ログファイル
 
 Operations:
   init    コピー先ディレクトリの作成・権限設定
@@ -92,6 +89,12 @@ Operations:
   grep    ログから ERROR/NOTICE を抽出
   tail    ログ末尾 10 行を表示
   ls      SRC_BASE と DST_BASE の内容を表示
+
+必須オプション:
+  init         --dst-base
+  dryrun, run  --src-base --dst-base --log-file
+  check, ls    --src-base --dst-base
+  grep, tail   --log-file
 
 target-dir: 対象ディレクトリ名 ※ init/dryrun/run/check は必須
            ※ grep/tail/ls には不要
@@ -105,7 +108,8 @@ grep の date-prefix:
 Example:
   $0 --src-base /path/to/source --dst-base /path/to/destination --log-file /path/to/rclone.log dryrun 841_VIDEO
   $0 --src-base /path/to/source --dst-base /path/to/destination --log-file /path/to/rclone.log -t 8 -m 8 run 841_VIDEO
-  $0 --src-base /path/to/source --dst-base /path/to/destination --log-file /path/to/rclone.log tail
+  $0 --dst-base /path/to/destination init 841_VIDEO
+  $0 --log-file /path/to/rclone.log tail
 EOF
   exit 1
 }
@@ -196,6 +200,23 @@ case "${OPERATION}" in
       echo "Error: target-dir が指定されていません" >&2
       usage
     fi
+    ;;
+esac
+
+# サブコマンドが使用する設定だけを必須とする
+case "${OPERATION}" in
+  dryrun|run|check|ls)
+    : "${SRC_BASE:?Error: --src-base でコピー元のベースディレクトリを指定してください}"
+    ;;
+esac
+case "${OPERATION}" in
+  init|dryrun|run|check|ls)
+    : "${DST_BASE:?Error: --dst-base でコピー先のベースディレクトリを指定してください}"
+    ;;
+esac
+case "${OPERATION}" in
+  dryrun|run|grep|tail)
+    : "${LOG_FILE:?Error: --log-file でログファイルを指定してください}"
     ;;
 esac
 
