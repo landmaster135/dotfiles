@@ -165,12 +165,14 @@ op_grep() {
     echo "==> [grep] ERROR/NOTICE 抽出 (${LOG_FILE}, フィルタ: \"${date_prefix}\")"
     grep -E "ERROR|NOTICE" "${LOG_FILE}" \
       | grep -v "dry-run is set" \
+      | grep -vE 'NOTICE:.*\.config/rclone/rclone\.conf" not found - using defaults$' \
       | grep "${date_prefix}" \
       || echo "(該当行なし)"
   else
     echo "==> [grep] ERROR/NOTICE 抽出 (${LOG_FILE}, 日時フィルタなし)"
     grep -E "ERROR|NOTICE" "${LOG_FILE}" \
       | grep -v "dry-run is set" \
+      | grep -vE 'NOTICE:.*\.config/rclone/rclone\.conf" not found - using defaults$' \
       || echo "(該当行なし)"
   fi
 }
