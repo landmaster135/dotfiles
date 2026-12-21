@@ -40,6 +40,10 @@ hooks = true
 [projects."/home/user/dotfiles"]
 trust_level = "trusted"
 
+[[skills.config]]
+name = "openai-templates:artifact-template-analytics-dashboard"
+enabled = false
+
 [mcp_servers.arithmetic_calculator]
 command = "/home/user/dotfiles/devbox/pkg/bin/mcp/linux_amd64/devbox-mcp-tools"
 args = ["arith_calc"]
