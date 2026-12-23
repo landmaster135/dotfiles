@@ -207,8 +207,9 @@ __pycache__
 !.gitkeep
 
 ### agents ###
-.agents/tmp/*
-!.agents/tmp/.gitkeep
+.codex
+agent-work/*
+!agent-work/.gitkeep
 
 ### Docker ###
 # .dockerignore
@@ -216,8 +217,3 @@ __pycache__
 docker-compose.yml
 **/docker-compose.yml
 **/.env
-
-### agents ###
-.codex
-agent-work/*
-!agent-work/.gitkeep
