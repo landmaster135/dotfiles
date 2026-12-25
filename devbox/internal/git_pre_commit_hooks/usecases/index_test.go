@@ -104,3 +104,33 @@ func TestService_ResultDisplay(t *testing.T) {
 		})
 	}
 }
+
+func TestService_YAMLListAssignments(t *testing.T) {
+	secret := randomValue()
+	home := "/ho" + "me/private"
+	for _, tc := range []struct {
+		name, path, content, want string
+		code                      int
+	}{
+		{"timezone", "settings.yml", "  - GENERIC_TIMEZONE=Asia/Tokyo", "findings: 0", 0},
+		{"uppercase extension", "settings.YAML", "\t- GENERIC_TIMEZONE=Asia/Tokyo", "findings: 0", 0},
+		{"secret value and column", "settings.yaml", "  - KEY=" + secret, ":1:9: high entropy:", 1},
+		{"second equals remains", "settings.yml", "- KEY=abc=" + secret, ":1:7: high entropy:", 1},
+		{"comment assignment", "settings.yml", "  # - NETDATA_EXTRA_DEB_PACKAGES=lm-sensors", "findings: 0", 0},
+		{"comment secret value", "settings.yml", "  # - KEY=" + secret, ":1:11: high entropy:", 1},
+		{"other comment unchanged", "settings.yml", "# NETDATA_EXTRA_DEB_PACKAGES=lm-sensors", "high entropy", 1},
+		{"comment without equals", "settings.yml", "# - " + secret, ":1:5: high entropy:", 1},
+		{"non list unchanged", "settings.yml", "GENERIC_TIMEZONE=Asia/Tokyo", "high entropy", 1},
+		{"non yaml unchanged", "settings.json", "- GENERIC_TIMEZONE=Asia/Tokyo", "high entropy", 1},
+		{"home path remains checked", "settings.yml", "- KEY=" + home, "forbidden home path: " + home, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := fakeIndex{entries: []git.Entry{{Path: tc.path}}, contents: map[string][]byte{tc.path: []byte(tc.content)}}
+			var out, errOut bytes.Buffer
+			s := Service{Index: idx, Out: &out, Err: &errOut}
+			if code := s.Run(); code != tc.code || !strings.Contains(out.String(), tc.want) || errOut.Len() != 0 {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+			}
+		})
+	}
+}

@@ -91,7 +91,7 @@ func (s *Service) Run() int {
 				fmt.Fprintf(s.Err, "❌ ERROR %q: %v\n", entry.Path, err)
 				continue
 			}
-			secrets = secret_detection.ScanExcluding(string(data), ranges)
+			secrets = secret_detection.ScanExcluding(yamlAssignmentValues(entry.Path, string(data)), ranges)
 			paths = home_paths.Scan(string(data))
 		}
 		checked++
@@ -130,4 +130,32 @@ func (s *Service) Run() int {
 	}
 	fmt.Fprintln(s.Out, "\n✅ FINAL RESULT: COMMIT ALLOWED")
 	return 0
+}
+
+// yamlAssignmentValues preserves positions while removing list assignment keys.
+func yamlAssignmentValues(path, content string) string {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext != ".yaml" && ext != ".yml" {
+		return content
+	}
+	lines := strings.Split(content, "\n")
+	for i, line := range lines {
+		trimmed := strings.TrimLeft(line, " \t")
+		prefixLen := 0
+		switch {
+		case strings.HasPrefix(trimmed, "- "):
+			prefixLen = 2
+		case strings.HasPrefix(trimmed, "# - "):
+			prefixLen = 4
+		default:
+			continue
+		}
+		equal := strings.IndexByte(trimmed[prefixLen:], '=')
+		if equal < 0 {
+			continue
+		}
+		end := len(line) - len(trimmed) + prefixLen + equal + 1
+		lines[i] = strings.Repeat(" ", end) + line[end:]
+	}
+	return strings.Join(lines, "\n")
 }
