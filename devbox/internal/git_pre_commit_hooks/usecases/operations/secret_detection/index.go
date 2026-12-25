@@ -12,6 +12,8 @@ const minSecretLength = 24
 const entropyThreshold = 4.1
 
 var candidatePattern = regexp.MustCompile(`[A-Za-z0-9_+/=\-]+`)
+var filenamePattern = regexp.MustCompile(`[\pL\pN_+\-.]+`)
+var allowedFilenameExtensions = []string{".safetensors"}
 var excludedPrefixes = []string{"github.com/", "./", "../", "std::", "crate::", "self::", "super::"}
 var knownPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`sk-` + `[a-zA-Z0-9]{48}`),
@@ -70,6 +72,7 @@ func ScanExcluding(content string, additional map[int][][2]int) []common.Finding
 	var findings []common.Finding
 	for lineNo, line := range strings.Split(content, "\n") {
 		ranges := append(excludedRanges(line), additional[lineNo+1]...)
+		filenames := allowedFilenameRanges(line)
 		var known [][2]int
 		for _, span := range dottedPattern.FindAllStringIndex(line, -1) {
 			if span[1]-span[0] < minSecretLength || overlaps(span, ranges) {
@@ -96,21 +99,59 @@ func ScanExcluding(content string, additional map[int][][2]int) []common.Finding
 			if reason == "" && strings.HasPrefix(value, "/home/user/") {
 				offset := len("/home/user/")
 				for part := range strings.SplitSeq(value[offset:], "/") {
-					if len(part) >= minSecretLength && isHighEntropy(entropy(part)) {
-						findings = append(findings, common.Finding{Line: lineNo + 1, Column: span[0] + offset + 1, Value: part, Reason: "high entropy"})
-					}
+					findings = append(findings, entropyFindings(part, lineNo+1, span[0]+offset, filenames)...)
 					offset += len(part) + 1
 				}
 				continue
 			}
-			if reason == "" && isHighEntropy(entropy(value)) {
-				reason = "high entropy"
-			}
 			if reason != "" {
 				findings = append(findings, common.Finding{Line: lineNo + 1, Column: span[0] + 1, Value: value, Reason: reason})
+			} else {
+				findings = append(findings, entropyFindings(value, lineNo+1, span[0], filenames)...)
 			}
 		}
 	}
+	return findings
+}
+
+// allowedFilenameRanges identifies complete filenames before candidates are split at dots.
+func allowedFilenameRanges(line string) [][2]int {
+	var ranges [][2]int
+	for _, span := range filenamePattern.FindAllStringIndex(line, -1) {
+		name := line[span[0]:span[1]]
+		for _, ext := range allowedFilenameExtensions {
+			if len(name) > len(ext) && strings.HasSuffix(strings.ToLower(name), ext) {
+				ranges = append(ranges, [2]int{span[0], span[1]})
+				break
+			}
+		}
+	}
+	return ranges
+}
+
+func entropyFindings(value string, line, start int, filenames [][2]int) []common.Finding {
+	var findings []common.Finding
+	end := start + len(value)
+	check := func(from, to int) {
+		if to-from < minSecretLength {
+			return
+		}
+		part := value[from-start : to-start]
+		if isHighEntropy(entropy(part)) {
+			findings = append(findings, common.Finding{Line: line, Column: from + 1, Value: part, Reason: "high entropy"})
+		}
+	}
+	pos := start
+	for _, r := range filenames {
+		if r[1] <= pos || r[0] >= end {
+			continue
+		}
+		if r[0] > pos {
+			check(pos, r[0])
+		}
+		pos = min(r[1], end)
+	}
+	check(pos, end)
 	return findings
 }
 

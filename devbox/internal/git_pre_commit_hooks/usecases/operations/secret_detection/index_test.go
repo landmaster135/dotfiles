@@ -202,3 +202,39 @@ func TestScanSecrets_Prefixes(t *testing.T) {
 		t.Fatal("similar prefix skipped")
 	}
 }
+
+func TestScanSecrets_AllowedFilenameExtensions_Normal(t *testing.T) {
+	filename := "waiNsfwBranchRouwei_ePred1.safetensors"
+	secret := randomValue()
+	known := "sk-" + strings.Repeat("A", 48)
+	for _, tc := range []struct {
+		name, input string
+		wantValues  []string
+	}{
+		{"json", `{"model":"` + filename + `"}`, nil},
+		{"yaml", "model: models/" + filename, nil},
+		{"source", `const model = "C:\\models\\` + filename + `";`, nil},
+		{"uppercase extension", strings.ToUpper(filename), nil},
+		{"unknown extension", strings.TrimSuffix(filename, ".safetensors") + ".other", []string{strings.TrimSuffix(filename, ".safetensors")}},
+		{"extension followed by another extension", filename + ".other", []string{strings.TrimSuffix(filename, ".safetensors")}},
+		{"neighboring value", `model: "` + filename + `", key: "` + secret + `"`, []string{secret}},
+		{"path directory still checked", secret + "/" + filename, []string{secret + "/"}},
+		{"known pattern in filename", known + ".safetensors", []string{known}},
+		{"home path component", "/home/user/" + secret + "/" + filename, []string{secret}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Scan(tc.input)
+			if len(got) != len(tc.wantValues) {
+				t.Fatalf("got %#v, want %v", got, tc.wantValues)
+			}
+			for i, value := range tc.wantValues {
+				if got[i].Value != value || got[i].Column != strings.Index(tc.input, value)+1 {
+					t.Errorf("got %#v, want %q at its original column", got[i], value)
+				}
+			}
+		})
+	}
+	if len(home_paths.Scan("/home/private/"+filename)) != 1 {
+		t.Fatal("allowed filename suppressed home path detection")
+	}
+}
