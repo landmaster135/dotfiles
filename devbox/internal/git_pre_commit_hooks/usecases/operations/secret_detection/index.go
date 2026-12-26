@@ -12,6 +12,7 @@ const minSecretLength = 24
 const entropyThreshold = 4.1
 
 var candidatePattern = regexp.MustCompile(`[A-Za-z0-9_+/=\-]+`)
+var urlPattern = regexp.MustCompile(`https?://[^\s"'\x60\\<>{}\[\]()]+`)
 var filenamePattern = regexp.MustCompile(`[\pL\pN_+\-.]+`)
 var allowedFilenameExtensions = []string{".safetensors"}
 var excludedPrefixes = []string{"github.com/", "./", "../", "std::", "crate::", "self::", "super::"}
@@ -73,6 +74,7 @@ func ScanExcluding(content string, additional map[int][][2]int) []common.Finding
 	for lineNo, line := range strings.Split(content, "\n") {
 		ranges := append(excludedRanges(line), additional[lineNo+1]...)
 		filenames := allowedFilenameRanges(line)
+		urls := urlPattern.FindAllStringIndex(line, -1)
 		var known [][2]int
 		for _, span := range dottedPattern.FindAllStringIndex(line, -1) {
 			if span[1]-span[0] < minSecretLength || overlaps(span, ranges) {
@@ -107,11 +109,32 @@ func ScanExcluding(content string, additional map[int][][2]int) []common.Finding
 			if reason != "" {
 				findings = append(findings, common.Finding{Line: lineNo + 1, Column: span[0] + 1, Value: value, Reason: reason})
 			} else {
-				findings = append(findings, entropyFindings(value, lineNo+1, span[0], filenames)...)
+				findings = append(findings, entropyURLParts(value, lineNo+1, span[0], filenames, urls)...)
 			}
 		}
 	}
 	return findings
+}
+
+// entropyURLParts separates URL path and query components while retaining byte positions.
+func entropyURLParts(value string, line, start int, filenames [][2]int, urls [][]int) []common.Finding {
+	var findings []common.Finding
+	part := 0
+	for i := 0; i < len(value); i++ {
+		pos := start + i
+		inURL := false
+		for _, url := range urls {
+			if pos >= url[0] && pos < url[1] {
+				inURL = true
+				break
+			}
+		}
+		if inURL && (value[i] == '/' || value[i] == '=') {
+			findings = append(findings, entropyFindings(value[part:i], line, start+part, filenames)...)
+			part = i + 1
+		}
+	}
+	return append(findings, entropyFindings(value[part:], line, start+part, filenames)...)
 }
 
 // allowedFilenameRanges identifies complete filenames before candidates are split at dots.

@@ -160,6 +160,39 @@ func TestScanSecrets_UserHomePath(t *testing.T) {
 	}
 }
 
+func TestScanSecrets_URLComponents(t *testing.T) {
+	secret := randomValue()
+	known := "sk-" + strings.Repeat("A", 48)
+	for _, tc := range []struct {
+		name, input, value, reason string
+	}{
+		{"modelscope", `"https://modelscope.cn/models/Comfy-Org/Krea-2"`, "", ""},
+		{"huggingface", `"https://huggingface.co/Comfy-Org/Krea-2/resolve/main/diffusion_models/krea2_turbo_int8_convrot.safetensors"`, "", ""},
+		{"github", `"https://github.com/Comfy-Org/ComfyUI_frontend/issues"`, "", ""},
+		{"path secret", `"https://example.com/models/` + secret + `/file"`, secret, "high entropy"},
+		{"query secret", `"https://example.com/api?token=` + secret + `&other=abc"`, secret, "high entropy"},
+		{"known secret", `"https://example.com/` + known + `"`, "com/" + known, "known secret pattern"},
+		{"adjacent secret", `"https://example.com/path" "` + secret + `"`, secret, "high entropy"},
+		{"json escaped newline", `"https://modelscope.cn/models/Comfy-Org/Krea-2\n ` + secret + `"`, secret, "high entropy"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Scan(tc.input)
+			if tc.value == "" {
+				if len(got) != 0 {
+					t.Fatalf("unexpected findings: %#v", got)
+				}
+				return
+			}
+			if len(got) != 1 || got[0].Value != tc.value || got[0].Reason != tc.reason || got[0].Column != strings.Index(tc.input, tc.value)+1 {
+				t.Fatalf("unexpected findings: %#v", got)
+			}
+		})
+	}
+	if len(home_paths.Scan(`"https://example.com/home/private/file"`)) != 1 {
+		t.Fatal("home path skipped")
+	}
+}
+
 func TestScanSecrets_Boundaries(t *testing.T) {
 	value := randomValue()
 	for _, tc := range []struct {
