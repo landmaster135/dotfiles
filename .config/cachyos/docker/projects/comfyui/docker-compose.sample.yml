@@ -2,7 +2,7 @@ name: "comfyui-cachy-01"
 
 services:
   comfyui:
-    image: yanwk/comfyui-boot:cu130-slim@sha256:064155b374686ac4862a063fa3ac6dd6742dad80d638def3cdc28a2fecb6b21b
+    image: yanwk/comfyui-boot:cu130-slim-v2@sha256:628fc66d8be58558beec3721a7a50d3a6ab8a9d9dd2f5dfe3908a38466bf505e
     container_name: comfyui
     restart: unless-stopped
     devices:
