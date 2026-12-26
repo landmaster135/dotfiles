@@ -160,6 +160,35 @@ func TestScanSecrets_UserHomePath(t *testing.T) {
 	}
 }
 
+func TestScanSecrets_AbsolutePathComponents(t *testing.T) {
+	secret := randomValue()
+	known := "sk-" + strings.Repeat("A", 48)
+	for _, tc := range []struct {
+		name, input, wantValue, wantReason string
+	}{
+		{"compose volume", "- ${EXTERNAL_VOLUME_DATA_DIR}/settings_for_cachyos/ComfyUI/output:/root/ComfyUI/output", "", ""},
+		{"secret component", "path: /settings_for_cachyos/" + secret + "/output", secret, "high entropy"},
+		{"known secret", "path: /settings_for_cachyos/" + known + "/output", "/settings_for_cachyos/" + known + "/output", "known secret pattern"},
+		{"neighboring secret", "path: /settings_for_cachyos/ComfyUI/output token: " + secret, secret, "high entropy"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Scan(tc.input)
+			if tc.wantValue == "" {
+				if len(got) != 0 {
+					t.Fatalf("unexpected findings: %#v", got)
+				}
+				return
+			}
+			if len(got) != 1 || got[0].Value != tc.wantValue || got[0].Reason != tc.wantReason || got[0].Column != strings.Index(tc.input, tc.wantValue)+1 {
+				t.Fatalf("unexpected findings: %#v", got)
+			}
+		})
+	}
+	if len(home_paths.Scan("/home/private/settings_for_cachyos/ComfyUI/output")) != 1 {
+		t.Fatal("home path skipped")
+	}
+}
+
 func TestScanSecrets_URLComponents(t *testing.T) {
 	secret := randomValue()
 	known := "sk-" + strings.Repeat("A", 48)

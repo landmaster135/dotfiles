@@ -98,8 +98,8 @@ func ScanExcluding(content string, additional map[int][][2]int) []common.Finding
 					break
 				}
 			}
-			if reason == "" && strings.HasPrefix(value, "/home/user/") {
-				offset := len("/home/user/")
+			if reason == "" && strings.HasPrefix(value, "/") {
+				offset := 0
 				for part := range strings.SplitSeq(value[offset:], "/") {
 					findings = append(findings, entropyFindings(part, lineNo+1, span[0]+offset, filenames)...)
 					offset += len(part) + 1
