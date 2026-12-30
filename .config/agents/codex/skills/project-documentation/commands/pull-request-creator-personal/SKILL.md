@@ -1,7 +1,7 @@
 ---
 name: pull-request-creator-personal
 description: Creates GitHub pull requests with properly formatted titles that pass the check-pr-title CI validation. Use when creating PRs, submitting changes for review, or when the user says /pr or asks to create a pull request.
-allowed-tools: Bash(git:*), Read, Grep, Glob
+allowed-tools: Bash(git:*), Read, Grep, Glob, create_pull_request_with_current_branch, list_pull_requests
 ---
 
 # Create Pull Request
