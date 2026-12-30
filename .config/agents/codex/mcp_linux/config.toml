@@ -69,17 +69,19 @@ command = "/home/user/dotfiles/devbox/pkg/bin/mcp/linux_amd64/devbox-mcp-tools"
 args = ["filesystem"]
 disabled = false
 default_tools_approval_mode = "approve"
-tools = {
-	"read_file" = {
-		"approval_mode" = "approve"
-	}
-}
+tools = { "read_file" = { "approval_mode" = "approve" } }
 
 [mcp_servers.github]
 command = "/home/user/dotfiles/devbox/pkg/bin/mcp/linux_amd64/devbox-mcp-tools"
 args = ["github"]
 disabled = false
 env = { GITHUB_PERSONAL_ACCESS_TOKEN = "YOUR_GITHUB_PAT" }
+
+[mcp_servers.forgejo]
+command = "/home/user/dotfiles/devbox/pkg/bin/mcp/linux_amd64/devbox-mcp-tools"
+args = ["forgejo"]
+disabled = false
+env = { FORGEJO_HOST = "YOUR_FORGEJO_HOST", FORGEJO_USERNAME = "YOUR_USERNAME", FORGEJO_TOKEN = "YOUR_TOKEN" }
 
 [mcp_servers.postgresql]
 command = "/home/user/dotfiles/devbox/pkg/bin/mcp/linux_amd64/devbox-mcp-tools"
@@ -98,11 +100,7 @@ disabled = false
 command = "/home/user/dotfiles/devbox/pkg/bin/mcp/linux_amd64/devbox-mcp-tools"
 args = ["git_diff_recorder"]
 disabled = false
-tools = {
-	"get_git_diff" = {
-		"approval_mode" = "approve"
-	}
-}
+tools = { "get_git_diff" = { "approval_mode" = "approve" } }
 
 [mcp_servers.git_commit_history_retriever]
 command = "/home/user/dotfiles/devbox/pkg/bin/mcp/linux_amd64/devbox-mcp-tools"

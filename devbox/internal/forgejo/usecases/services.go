@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -10,6 +11,8 @@ import (
 
 	commonUsecases "github.com/landmaster135/devbox/internal/forgejo/usecases/common"
 	issueList "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/issue_list"
+	pullCreate "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/pull_create"
+	pullList "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/pull_list"
 	repoList "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/repo_list"
 )
 
@@ -28,7 +31,7 @@ type ServiceOptions struct {
 	ReposWorkers int
 }
 
-// Service はCLI向けのForgejo処理を担当します。
+// Service はForgejo処理を担当します。
 type Service struct {
 	client       *forgejo.Client
 	host         string
@@ -108,6 +111,24 @@ func (s *Service) ListIssues() ([]IssueRecord, error) {
 		Username: s.username,
 	})
 	return operation.Execute()
+}
+
+// ListPullRequests は指定リポジトリの PR を取得します。
+func (s *Service) ListPullRequests(repo, state string, page, perPage int) (json.RawMessage, error) {
+	items, err := pullList.NewService(s.client, s.username).Execute(repo, state, page, perPage)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(items)
+}
+
+// CreatePullRequest は指定リポジトリに PR を作成します。
+func (s *Service) CreatePullRequest(repo, title, head, base, body string) (json.RawMessage, error) {
+	item, err := pullCreate.NewService(s.client, s.username).Execute(repo, title, head, base, body)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(item)
 }
 
 func normalizeHost(host string) string {
