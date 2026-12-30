@@ -1,6 +1,7 @@
 package forgejo
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -18,6 +19,7 @@ type forgejoService interface {
 	ListIssues() ([]usecases.IssueRecord, error)
 	ListPullRequests(string, string, int, int) (json.RawMessage, error)
 	CreatePullRequest(string, string, string, string, string) (json.RawMessage, error)
+	CreatePullRequestWithCurrentBranch(string, string, string, string, string) (json.RawMessage, error)
 }
 
 func createServer(service forgejoService) (*mcp.Server, error) {
@@ -66,6 +68,24 @@ func createServer(service forgejoService) (*mcp.Server, error) {
 				return nil, err
 			}
 			value, err := service.CreatePullRequest(args.Repo, args.Title, args.Head, args.Base, args.Body)
+			return result(value, err)
+		}},
+		{adapter.NewTool("create_pull_request_with_current_branch", "Create a pull request using the current branch of a local Git repository",
+			str("repo", "Repository name", true), str("title", "Pull request title", true), str("base", "Target branch", true), str("repo_path", "Absolute path to the local Git repository", true), str("body", "Pull request body", false),
+		), func(_ context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			var args struct {
+				Repo     string `json:"repo"`
+				Title    string `json:"title"`
+				Base     string `json:"base"`
+				RepoPath string `json:"repo_path"`
+				Body     string `json:"body"`
+			}
+			decoder := json.NewDecoder(bytes.NewReader(request.Params.Arguments))
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&args); err != nil {
+				return nil, err
+			}
+			value, err := service.CreatePullRequestWithCurrentBranch(args.Repo, args.Title, args.Base, args.Body, args.RepoPath)
 			return result(value, err)
 		}},
 	}

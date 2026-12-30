@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -62,7 +63,7 @@ func TestForgejoServer_Operations(t *testing.T) {
 	ctx := context.Background()
 	session := mcpTest.Connect(t, ctx, server)
 	listed, err := session.ListTools(ctx, nil)
-	if err != nil || len(listed.Tools) != 3 {
+	if err != nil || len(listed.Tools) != 4 {
 		t.Fatalf("tools: %v %v", listed, err)
 	}
 	for _, tool := range listed.Tools {
@@ -131,5 +132,65 @@ func TestForgejoServer_APIError(t *testing.T) {
 		if err != nil || res == nil || !res.IsError {
 			t.Errorf("%s: %v %v", name, res, err)
 		}
+	}
+}
+
+func TestCurrentBranchTool(t *testing.T) {
+	root := t.TempDir()
+	for _, args := range [][]string{{"init", "-q", root}, {"-C", root, "symbolic-ref", "HEAD", "refs/heads/feature/test"}} {
+		if output, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git: %v: %s", err, output)
+		}
+	}
+	calls := 0
+	client := &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Method != "POST" || r.URL.Path != "/api/v1/repos/alice/project/pulls" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		for key, want := range map[string]string{"title": "Fix", "head": "feature/test", "base": "main", "body": "details"} {
+			if body[key] != want {
+				t.Errorf("%s = %v, want %s", key, body[key], want)
+			}
+		}
+		return &http.Response{StatusCode: 201, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"number":12,"title":"Fix"}`)), Request: r}, nil
+	})}
+	service, err := usecases.NewService(usecases.ServiceOptions{Host: "https://forgejo.example", Username: "alice", Token: "test", HTTPClient: client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := createServer(service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	session := mcpTest.Connect(t, ctx, server)
+	args := map[string]any{"repo": "project", "title": "Fix", "base": "main", "repo_path": root, "body": "details"}
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "create_pull_request_with_current_branch", Arguments: args})
+	if err != nil || result.IsError {
+		t.Fatalf("result = %#v, err = %v", result, err)
+	}
+	text, ok := result.Content[0].(*mcp.TextContent)
+	if !ok || !strings.Contains(text.Text, `"number":12`) {
+		t.Fatalf("unexpected response: %#v", result.Content)
+	}
+	for _, invalid := range []map[string]any{
+		{"repo": "project", "title": "Fix", "base": "main"},
+		{"repo": "project", "title": "Fix", "base": "main", "repo_path": "relative"},
+		{"repo": "project", "title": " ", "base": "main", "repo_path": root},
+		{"repo": "project", "title": "Fix", "base": "main", "repo_path": root, "draft": true},
+		{"repo": "project", "title": "Fix", "base": "main", "repo_path": root, "owner": "other"},
+	} {
+		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "create_pull_request_with_current_branch", Arguments: invalid})
+		if err == nil && (res == nil || !res.IsError) {
+			t.Errorf("expected error for %v: %v", invalid, res)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("API calls = %d, want 1", calls)
 	}
 }

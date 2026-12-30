@@ -9,6 +9,7 @@ import (
 
 	forgejo "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
 
+	gitInfra "github.com/landmaster135/devbox/internal/forgejo/infrastructures/git"
 	commonUsecases "github.com/landmaster135/devbox/internal/forgejo/usecases/common"
 	issueList "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/issue_list"
 	pullCreate "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/pull_create"
@@ -23,22 +24,29 @@ const (
 
 // ServiceOptions はForgejoサービス作成時の依存を保持します。
 type ServiceOptions struct {
-	Host       string
-	Username   string
-	Token      string
-	HTTPClient *http.Client
+	Host              string
+	Username          string
+	Token             string
+	HTTPClient        *http.Client
+	GitBranchProvider GitBranchProvider
 	// ReposWorkers はrepo list 取得時の同時実行ワーカー数です。
 	ReposWorkers int
 }
 
 // Service はForgejo処理を担当します。
 type Service struct {
-	client       *forgejo.Client
-	host         string
-	username     string
-	token        string
-	httpClient   commonUsecases.HTTPClient
-	reposWorkers int
+	client            *forgejo.Client
+	host              string
+	username          string
+	token             string
+	httpClient        commonUsecases.HTTPClient
+	reposWorkers      int
+	gitBranchProvider GitBranchProvider
+}
+
+// GitBranchProvider はリポジトリの現在のブランチ名を取得します。
+type GitBranchProvider interface {
+	GetCurrentBranchFromPath(path string) (string, error)
 }
 
 var (
@@ -81,13 +89,18 @@ func NewService(options ServiceOptions) (*Service, error) {
 		return nil, err
 	}
 
+	branchProvider := options.GitBranchProvider
+	if branchProvider == nil {
+		branchProvider = &gitInfra.Provider{}
+	}
 	return &Service{
-		client:       forgejoClient,
-		host:         host,
-		username:     strings.TrimSpace(options.Username),
-		token:        options.Token,
-		httpClient:   client,
-		reposWorkers: options.ReposWorkers,
+		client:            forgejoClient,
+		host:              host,
+		username:          strings.TrimSpace(options.Username),
+		token:             options.Token,
+		httpClient:        client,
+		reposWorkers:      options.ReposWorkers,
+		gitBranchProvider: branchProvider,
 	}, nil
 }
 
@@ -129,6 +142,15 @@ func (s *Service) CreatePullRequest(repo, title, head, base, body string) (json.
 		return nil, err
 	}
 	return json.Marshal(item)
+}
+
+// CreatePullRequestWithCurrentBranch は現在のブランチを使用して PR を作成します。
+func (s *Service) CreatePullRequestWithCurrentBranch(repo, title, base, body, repoPath string) (json.RawMessage, error) {
+	branch, err := s.gitBranchProvider.GetCurrentBranchFromPath(repoPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get current branch: %w", err)
+	}
+	return s.CreatePullRequest(repo, title, branch, base, body)
 }
 
 func normalizeHost(host string) string {

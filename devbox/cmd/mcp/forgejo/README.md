@@ -15,6 +15,7 @@ Codex の設定例は `.config/agents/codex/mcp_linux/config.toml` の `[mcp_ser
 | `list_issues` | なし | 設定ユーザーのリポジトリ配下の全状態の Issue を取得します。PR は含みません。 |
 | `list_pull_requests` | 必須 `repo`、任意 `state`、`page`、`per_page` | 設定ユーザーがオーナーのリポジトリの PR を 1 ページ取得します。`state` は `open`（既定）、`closed`、`all`。`page` は既定 1、`per_page` は既定 30、最大 100。 |
 | `create_pull_request` | 必須 `repo`、`title`、`head`、`base`、任意 `body` | 設定ユーザーがオーナーのリポジトリに PR を作成します。 |
+| `create_pull_request_with_current_branch` | 必須 `repo`、`title`、`base`、`repo_path`、任意 `body` | ローカル Git リポジトリの現在のブランチを `head` として PR を作成します。`repo_path` は絶対パスです。 |
 
 Issue 一覧は Forgejo CLI の `issue list` と同じ処理を利用します。各リポジトリの Issue はページ送りで取得しますが、リポジトリ一覧は Forgejo SDK の既定の 1 ページのみです。
 
@@ -31,5 +32,13 @@ Issue 一覧は Forgejo CLI の `issue list` と同じ処理を利用します�
 ```json
 {"repo":"project","title":"Fix bug","head":"fix-bug","base":"main","body":"Fixes a bug."}
 ```
+
+`create_pull_request_with_current_branch` の引数例:
+
+```json
+{"repo":"project","title":"Fix bug","base":"main","repo_path":"/home/user/project","body":"Fixes a bug."}
+```
+
+現在のブランチはあらかじめ Forgejo に push してください。detached HEAD や Git リポジトリではないパスではエラーになります。`owner` は `FORGEJO_USERNAME` を使い、`draft` は指定できません。
 
 成功時は JSON 形式のテキストを返します。例: `[{"number":7,"title":"Fix bug"}]`。必須引数の欠落、不正なページや API エラーは MCP のエラー結果として返します。例: `page must be positive and per_page must be between 1 and 100`。
