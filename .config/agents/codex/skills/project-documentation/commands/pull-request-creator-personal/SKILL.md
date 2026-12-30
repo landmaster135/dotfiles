@@ -32,17 +32,17 @@ Creates GitHub PRs with titles.
 
 ### Types (required)
 
-| Type       | Description                                      | Changelog |
-|------------|--------------------------------------------------|-----------|
-| `feat`     | New feature                                      | Yes       |
-| `fix`      | Bug fix                                          | Yes       |
-| `perf`     | Performance improvement                          | Yes       |
-| `test`     | Adding/correcting tests                          | No        |
-| `docs`     | Documentation only                               | No        |
-| `refactor` | Code change (no bug fix or feature)              | No        |
-| `build`    | Build system or dependencies                     | No        |
-| `ci`       | CI configuration                                 | No        |
-| `chore`    | Routine tasks, maintenance                       | No        |
+| Type       | Description                         | Changelog |
+|------------|-------------------------------------|-----------|
+| `feat`     | New feature                         | Yes       |
+| `fix`      | Bug fix                             | Yes       |
+| `perf`     | Performance improvement             | Yes       |
+| `test`     | Adding/correcting tests             | No        |
+| `docs`     | Documentation only                  | No        |
+| `refactor` | Code change (no bug fix or feature) | No        |
+| `build`    | Build system or dependencies        | No        |
+| `ci`       | CI configuration                    | No        |
+| `chore`    | Routine tasks, maintenance          | No        |
 
 ### Summary Rules
 
