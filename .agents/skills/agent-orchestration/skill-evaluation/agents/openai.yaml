@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Evaluation"
+  short_description: "Evaluate a skill's behavior by comparing questions put to a subagent with its answers"
+  default_prompt: "Use $skill-evaluation to evaluate the behavior of the specified skill."
