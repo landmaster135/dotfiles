@@ -6,7 +6,6 @@ import (
 
 	usecases "github.com/landmaster135/devbox/internal/github/usecases"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
@@ -47,7 +46,28 @@ func (h *GithubHandler) handleToSearchCode(ctx context.Context, request *mcpInfr
 // setGitHubGlobalServer は受け取ったMCPサーバにGitHubグローバル検索用のツールを付与して、そのMCPサーバを返します。
 func setGitHubGlobalServer(token string, s *mcpInfraUsecases.Server) (*mcpInfraUsecases.Server, error) {
 	// ツール1: コード検索
-	searchCodeTool := official.NewTool("search_code", "Search for code across GitHub repositories", official.Property{Name: "query", Type: "string", Required: true, Description: "Search query. For example: 'addClass in:file language:js repo:jquery/jquery'"}, official.Property{Name: "page", Type: "integer", Required: false, Description: "Page number (default: 1)"}, official.Property{Name: "per_page", Type: "integer", Required: false, Description: "Results per page (default: 30, max: 100)"})
+	searchCodeTool := mcpInfra.NewTool(
+		"search_code",
+		"Search for code across GitHub repositories",
+		mcpInfraUsecases.Property{
+			Name:        "query",
+			Type:        "string",
+			Required:    true,
+			Description: "Search query. For example: 'addClass in:file language:js repo:jquery/jquery'",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Page number (default: 1)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "per_page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Results per page (default: 30, max: 100)",
+		},
+	)
 
 	// トークンを使用したハンドラーを作成
 	h := NewGithubHandler(token)

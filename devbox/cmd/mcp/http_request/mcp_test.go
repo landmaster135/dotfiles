@@ -11,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	mcpTest "github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/testutil"
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestHTTPRequestServer_InvalidMethod(t *testing.T) {
@@ -21,18 +21,8 @@ func TestHTTPRequestServer_InvalidMethod(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, ct := mcp.NewInMemoryTransports()
-	ss, err := s.Connect(ctx, st, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ss.Close()
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, ct, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer cs.Close()
-	result, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "http_request", Arguments: map[string]any{"method": "INVALID", "url": "https://example.com"}})
+	cs := mcpTest.Connect(t, ctx, s)
+	result, err := cs.CallTool(ctx, &mcpInfraUsecases.CallToolParams{Name: "http_request", Arguments: map[string]any{"method": "INVALID", "url": "https://example.com"}})
 	if err == nil && (result == nil || !result.IsError) {
 		t.Fatalf("invalid method: %#v", result)
 	}

@@ -10,13 +10,13 @@ import (
 
 	"github.com/landmaster135/devbox/internal/git_diff_recorder/config"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // createMockCallToolRequest は実際のCallToolRequestを作成する
-func createMockCallToolRequest(arguments map[string]interface{}) *mcp.CallToolRequest {
+func createMockCallToolRequest(arguments map[string]interface{}) *mcpInfraUsecases.CallToolRequest {
 	raw, _ := json.Marshal(arguments)
-	return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "get_git_diff", Arguments: raw}}
+	return &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "get_git_diff", Arguments: raw}}
 }
 
 // TestHandleGetGitDiff_Normal はhandleGetGitDiff関数の正常系テスト

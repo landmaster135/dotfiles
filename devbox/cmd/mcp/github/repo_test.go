@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // TestSetGitHubRepositoryServer はSetGitHubRepositoryServer関数をテストする
@@ -88,7 +88,7 @@ func TestHandleToGetUserRepositories(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}
+			request := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{}}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "get_user_repositories"
 			request.Params.Arguments = marshalArgs(tc.arguments)
@@ -160,7 +160,7 @@ func TestHandleToGetFileContents(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}
+			request := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{}}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "get_file_contents"
 			request.Params.Arguments = marshalArgs(tc.arguments)
@@ -231,7 +231,7 @@ func TestHandleToListCommits(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}
+			request := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{}}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "list_commits"
 			request.Params.Arguments = marshalArgs(tc.arguments)

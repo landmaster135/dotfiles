@@ -1,4 +1,4 @@
-package official
+package infrastructures
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 // Adapter owns protocol operations, keeping server setup and validation testable.
 type Adapter interface {
 	NewServer(name, version string) *config.Server
+	NewTool(name, description string, properties ...Property) *config.Tool
 	AddTool(*config.Server, *config.Tool, config.ToolHandler) error
 	AddRawTool(*config.Server, *config.Tool, config.ToolHandler) error
 	AddPrompt(*config.Server, *config.Prompt, config.PromptHandler)
@@ -24,6 +25,10 @@ type Adapter interface {
 }
 
 type SDKAdapter struct{}
+
+func (*SDKAdapter) NewTool(name, description string, properties ...Property) *config.Tool {
+	return NewTool(name, description, properties...)
+}
 
 func NewAdapter() Adapter { return &SDKAdapter{} }
 
@@ -50,6 +55,9 @@ func validateTool(tool *config.Tool) error {
 
 // AddTool validates arguments against the tool schema before invoking handler.
 func (a *SDKAdapter) AddTool(server *config.Server, tool *config.Tool, handler config.ToolHandler) error {
+	if server == nil || handler == nil {
+		return fmt.Errorf("server and handler are required")
+	}
 	if err := validateTool(tool); err != nil {
 		return err
 	}

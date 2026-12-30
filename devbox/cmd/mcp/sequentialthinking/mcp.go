@@ -4,16 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
-	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
-	usecases "github.com/landmaster135/devbox/internal/sequential_thinking/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"os"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	usecases "github.com/landmaster135/devbox/internal/sequential_thinking/usecases"
 )
 
-var mcpInfra = mcpinfra.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
 
-func handleSequentialThinking(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleSequentialThinking(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	var args map[string]any
 	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
 		return nil, err
@@ -22,18 +21,31 @@ func handleSequentialThinking(ctx context.Context, request *mcp.CallToolRequest)
 	if err != nil {
 		return nil, fmt.Errorf("シーケンシャルシンキング処理に失敗しました: %w", err)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: result}}}, nil
 }
-func addPromptIntoServer(s *mcp.Server) *mcp.Server {
-	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the sequential thinking."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{Description: "System prompt for the sequential thinking.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great sequential thinking well."}}}}, nil
+func addPromptIntoServer(s *mcpInfraUsecases.Server) *mcpInfraUsecases.Server {
+	mcpInfra.AddPrompt(s, &mcpInfraUsecases.Prompt{
+		Name:        "system_prompt_01",
+		Description: "This is a prompt for the sequential thinking.",
+	}, func(context.Context, *mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
+			Description: "System prompt for the sequential thinking.",
+			Messages: []*mcpInfraUsecases.PromptMessage{
+				{
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: &mcpInfraUsecases.TextContent{Text: "You use this great sequential thinking well."},
+				},
+			},
+		}, nil
 	})
 	return s
 }
-func createSequentialThinkingServer() (*mcp.Server, error) {
+func createSequentialThinkingServer() (*mcpInfraUsecases.Server, error) {
 	s := mcpInfra.NewServer("Sequential Thinking Server", "0.2.0")
 	min := float64(1)
-	tool := official.NewTool("sequentialthinking", `A detailed tool for dynamic and reflective problem-solving through thoughts.
+	tool := mcpInfra.NewTool(
+		"sequentialthinking",
+		`A detailed tool for dynamic and reflective problem-solving through thoughts.
 This tool helps analyze problems through a flexible thinking process that can adapt and evolve.
 Each thought can build on, question, or revise previous insights as understanding deepens.
 
@@ -87,15 +99,60 @@ You should:
 9. Repeat the process until satisfied with the solution
 10. Provide a single, ideally correct answer as the final output
 11. Only set next_thought_needed to false when truly done and a satisfactory answer is reached`,
-		official.Property{Name: "thought", Type: "string", Required: true, Description: "Your current thinking step"},
-		official.Property{Name: "nextThoughtNeeded", Type: "boolean", Required: true, Description: "Whether another thought step is needed"},
-		official.Property{Name: "thoughtNumber", Type: "number", Required: true, Minimum: &min, Description: "Current thought number"},
-		official.Property{Name: "totalThoughts", Type: "number", Required: true, Minimum: &min, Description: "Estimated total thoughts needed"},
-		official.Property{Name: "isRevision", Type: "boolean", Description: "Whether this revises previous thinking"},
-		official.Property{Name: "revisesThought", Type: "number", Minimum: &min, Description: "Which thought is being reconsidered"},
-		official.Property{Name: "branchFromThought", Type: "number", Minimum: &min, Description: "Branching point thought number"},
-		official.Property{Name: "branchId", Type: "string", Description: "Branch identifier"},
-		official.Property{Name: "needsMoreThoughts", Type: "boolean", Description: "If more thoughts are needed"})
+		mcpInfraUsecases.Property{
+			Name:        "thought",
+			Type:        "string",
+			Required:    true,
+			Description: "Your current thinking step",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "nextThoughtNeeded",
+			Type:        "boolean",
+			Required:    true,
+			Description: "Whether another thought step is needed",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "thoughtNumber",
+			Type:        "number",
+			Required:    true,
+			Minimum:     &min,
+			Description: "Current thought number",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "totalThoughts",
+			Type:        "number",
+			Required:    true,
+			Minimum:     &min,
+			Description: "Estimated total thoughts needed",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "isRevision",
+			Type:        "boolean",
+			Description: "Whether this revises previous thinking",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "revisesThought",
+			Type:        "number",
+			Minimum:     &min,
+			Description: "Which thought is being reconsidered",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "branchFromThought",
+			Type:        "number",
+			Minimum:     &min,
+			Description: "Branching point thought number",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "branchId",
+			Type:        "string",
+			Description: "Branch identifier",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "needsMoreThoughts",
+			Type:        "boolean",
+			Description: "If more thoughts are needed",
+		},
+	)
 	if err := mcpInfra.AddTool(s, tool, handleSequentialThinking); err != nil {
 		return nil, err
 	}

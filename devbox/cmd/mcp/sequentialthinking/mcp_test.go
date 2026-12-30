@@ -7,12 +7,11 @@ import (
 	"testing"
 
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func createRequest(args map[string]interface{}) *mcp.CallToolRequest {
+func createRequest(args map[string]interface{}) *mcpInfraUsecases.CallToolRequest {
 	raw, _ := json.Marshal(args)
-	return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "sequentialthinking", Arguments: raw}}
+	return &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "sequentialthinking", Arguments: raw}}
 }
 
 // #==============================================================#
@@ -37,7 +36,7 @@ func (m *MockSequentialThinkingService) HandleSequentialThinking(args map[string
 
 // TestSequentialThinkingMCP はSequentialThinkingMCPのテストクラスです
 type TestSequentialThinkingMCP struct {
-	server      *mcp.Server
+	server      *mcpInfraUsecases.Server
 	mockService *MockSequentialThinkingService
 }
 

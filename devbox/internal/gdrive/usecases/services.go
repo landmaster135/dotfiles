@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -16,6 +17,8 @@ type ResourceContent struct {
 	Text     string
 	Blob     []byte
 }
+
+var ErrTokenUnavailable = errors.New("Google Drive token unavailable")
 
 type Service struct {
 	auth  google.AuthRepository
@@ -48,7 +51,7 @@ func (s *Service) Connect(ctx context.Context, credentialsPath, tokenPath string
 	}
 	token, err := s.auth.ReadToken(tokenPath)
 	if err != nil {
-		return fmt.Errorf("Google Drive token unavailable; run go run ./cmd/cli/gdrive-auth -credentials %q: %w", credentialsPath, err)
+		return fmt.Errorf("%w: %w", ErrTokenUnavailable, err)
 	}
 	files, err := google.NewDriveRepository(ctx, s.auth.Client(ctx, cfg, token))
 	if err != nil {

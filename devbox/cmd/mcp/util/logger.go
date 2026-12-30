@@ -184,23 +184,23 @@ func setLogLevel(level int) string {
 
 // BuiltinLogger は標準的なロガーの実装です
 type BuiltinLogger struct {
-	logger         LoggerProvider
-	output         int
-	step           int
-	timeProvider   TimeProvider
+	logger          LoggerProvider
+	output          int
+	step            int
+	timeProvider    TimeProvider
 	runtimeProvider RuntimeProvider
-	fileProvider   FileProvider
+	fileProvider    FileProvider
 }
 
 // NewBuiltinLogger は新しい標準ロガーを作成します
 func NewBuiltinLogger(outputDest string) *BuiltinLogger {
 	return &BuiltinLogger{
-		logger:         &DefaultLoggerProvider{},
-		output:         setOutput(outputDest),
-		step:           1,
-		timeProvider:   &DefaultTimeProvider{},
+		logger:          &DefaultLoggerProvider{},
+		output:          setOutput(outputDest),
+		step:            1,
+		timeProvider:    &DefaultTimeProvider{},
 		runtimeProvider: &DefaultRuntimeProvider{},
-		fileProvider:   &DefaultFileProvider{},
+		fileProvider:    &DefaultFileProvider{},
 	}
 }
 
@@ -213,12 +213,12 @@ func NewBuiltinLoggerWithProviders(
 	fileProvider FileProvider,
 ) BuiltinLoggerInterface {
 	return &BuiltinLogger{
-		logger:         loggerProvider,
-		output:         setOutput(outputDest),
-		step:           1,
-		timeProvider:   timeProvider,
+		logger:          loggerProvider,
+		output:          setOutput(outputDest),
+		step:            1,
+		timeProvider:    timeProvider,
 		runtimeProvider: runtimeProvider,
-		fileProvider:   fileProvider,
+		fileProvider:    fileProvider,
 	}
 }
 

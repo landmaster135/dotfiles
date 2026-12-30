@@ -6,14 +6,12 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
-	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 	"github.com/landmaster135/devbox/internal/notion_sync/config"
 	usecases "github.com/landmaster135/devbox/internal/notion_sync/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpinfra.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
 
 type EnvironmentProvider interface{ GetEnv(string) string }
 type StandardEnvironmentProvider struct{}
@@ -54,7 +52,7 @@ type arguments struct {
 	ToggleH3        bool    `json:"toggle_h3"`
 }
 
-func handlePatchPage(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handlePatchPage(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	var a arguments
 	if err := json.Unmarshal(request.Params.Arguments, &a); err != nil {
 		return nil, err
@@ -70,10 +68,10 @@ func handlePatchPage(ctx context.Context, request *mcp.CallToolRequest) (*mcp.Ca
 	if err != nil {
 		return nil, fmt.Errorf("notion同期に失敗しました: %w", err)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: result}}}, nil
 }
 
-func handlePatchPageWithWebClip(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handlePatchPageWithWebClip(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	var a arguments
 	if err := json.Unmarshal(request.Params.Arguments, &a); err != nil {
 		return nil, err
@@ -89,35 +87,52 @@ func handlePatchPageWithWebClip(ctx context.Context, request *mcp.CallToolReques
 	if err != nil {
 		return nil, fmt.Errorf("notion同期に失敗しました: %w", err)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: result}}}, nil
 }
 
-func createNotionSyncServer() (*mcp.Server, error) {
+func createNotionSyncServer() (*mcpInfraUsecases.Server, error) {
 	s := mcpInfra.NewServer("Notion Sync", "1.0.0")
-	toggles := []official.Property{
+	toggles := []mcpInfraUsecases.Property{
 		{Name: "toggle_h1", Type: "boolean", Description: "Toggles heading1 or not"},
 		{Name: "toggle_h2", Type: "boolean", Description: "Toggles heading2 or not"},
 		{Name: "toggle_h3", Type: "boolean", Description: "Toggles heading3 or not"},
 	}
-	patchProps := append([]official.Property{
+	patchProps := append([]mcpInfraUsecases.Property{
 		{Name: "con_id", Type: "string", Description: "con_id (excludes page_id)"},
 		{Name: "page_id", Type: "string", Description: "page_id (excludes con_id)"},
 		{Name: "markdown_content", Type: "string", Required: true, Description: "Markdown content"},
 	}, toggles...)
-	clipProps := append([]official.Property{
+	clipProps := append([]mcpInfraUsecases.Property{
 		{Name: "markdown_content", Type: "string", Required: true, Description: "Markdown content"},
 		{Name: "title", Type: "string", Required: true, Description: "Article title"},
 		{Name: "url", Type: "string", Required: true, Description: "Article URL"},
 		{Name: "date", Type: "string", Description: "Target date (YYYYMMDD format, optional)"},
 	}, toggles...)
-	if err := mcpInfra.AddTool(s, official.NewTool("patch_page", "Patch Markdown content into Notion page", patchProps...), handlePatchPage); err != nil {
+	if err := mcpInfra.AddTool(s, mcpInfra.NewTool(
+		"patch_page",
+		"Patch Markdown content into Notion page",
+		patchProps...,
+	), handlePatchPage); err != nil {
 		return nil, err
 	}
-	if err := mcpInfra.AddTool(s, official.NewTool("patch_page_with_web_clip", "Patch web clip article into Notion daily page", clipProps...), handlePatchPageWithWebClip); err != nil {
+	if err := mcpInfra.AddTool(s, mcpInfra.NewTool(
+		"patch_page_with_web_clip",
+		"Patch web clip article into Notion daily page",
+		clipProps...,
+	), handlePatchPageWithWebClip); err != nil {
 		return nil, err
 	}
-	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "notion_sync_prompt", Description: "This is a Notion synchronization prompt"}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{Description: "System prompt for Notion synchronization.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You can use this tool to synchronize Markdown content with Notion pages."}}}}, nil
+	mcpInfra.AddPrompt(s, &mcpInfraUsecases.Prompt{
+		Name:        "notion_sync_prompt",
+		Description: "This is a Notion synchronization prompt",
+	}, func(context.Context, *mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
+			Description: "System prompt for Notion synchronization.",
+			Messages: []*mcpInfraUsecases.PromptMessage{{
+				Role:    mcpInfraUsecases.RoleAssistant,
+				Content: &mcpInfraUsecases.TextContent{Text: "You can use this tool to synchronize Markdown content with Notion pages."},
+			}},
+		}, nil
 	})
 	return s, nil
 }

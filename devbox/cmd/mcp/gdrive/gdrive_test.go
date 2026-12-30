@@ -10,7 +10,8 @@ import (
 
 	"github.com/landmaster135/devbox/internal/gdrive/infrastructures/google"
 	"github.com/landmaster135/devbox/internal/gdrive/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpTest "github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/testutil"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 	"google.golang.org/api/drive/v3"
 	"google.golang.org/api/option"
 )
@@ -48,28 +49,18 @@ func TestGoogleDriveServer_Resources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, ct := mcp.NewInMemoryTransports()
-	ss, err := s.Connect(ctx, st, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ss.Close()
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, ct, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer cs.Close()
-	search, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "sample"}})
+	cs := mcpTest.Connect(t, ctx, s)
+	search, err := cs.CallTool(ctx, &mcpInfraUsecases.CallToolParams{Name: "search", Arguments: map[string]any{"query": "sample"}})
 	if err != nil || search == nil || search.IsError || len(search.Content) != 1 {
 		t.Fatalf("search: %#v, %v", search, err)
 	}
-	text, ok := search.Content[0].(*mcp.TextContent)
+	text, ok := search.Content[0].(*mcpInfraUsecases.TextContent)
 	if !ok || text.Text != "Found 1 files:\nsample (text/plain)\n" {
 		t.Fatalf("search content: %#v", search.Content)
 	}
 	for _, tc := range []struct{ uri, text, blob string }{{"gdrive:///", "Google Drive", ""}, {"gdrive:///text", "hello", ""}, {"gdrive:///binary", "", "\x00\x01\xff"}} {
 		t.Run(tc.uri, func(t *testing.T) {
-			result, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: tc.uri})
+			result, err := cs.ReadResource(ctx, &mcpInfraUsecases.ReadResourceParams{URI: tc.uri})
 			if err != nil {
 				t.Fatal(err)
 			}

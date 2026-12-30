@@ -1,4 +1,4 @@
-package official
+package infrastructures
 
 import (
 	"context"
@@ -122,6 +122,12 @@ func TestSDKAdapter_AddRawTool_RejectsInvalidSchema(t *testing.T) {
 	}
 	if err := a.AddRawTool(server, &mcp.Tool{Name: "x", InputSchema: map[string]any{"type": "object"}}, nil); err == nil {
 		t.Fatal("expected missing handler error")
+	}
+	if err := a.AddTool(server, &mcp.Tool{Name: "x", InputSchema: map[string]any{"type": "object"}}, nil); err == nil {
+		t.Fatal("expected missing handler error")
+	}
+	if err := a.AddTool(nil, &mcp.Tool{Name: "x", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) { return nil, nil }); err == nil {
+		t.Fatal("expected missing server error")
 	}
 }
 

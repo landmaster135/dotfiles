@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 func TestHandleDatetimeCalc_Normal(t *testing.T) {
@@ -80,7 +80,7 @@ func TestHandleDatetimeCalc_Normal(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "datetime_calc", Arguments: raw}}
+			request := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "datetime_calc", Arguments: raw}}
 
 			// ハンドラー関数を直接テスト
 			ctx := context.Background()
@@ -102,7 +102,7 @@ func TestHandleDatetimeCalc_Normal(t *testing.T) {
 				return
 			}
 
-			textContent, ok := result.Content[0].(*mcp.TextContent)
+			textContent, ok := result.Content[0].(*mcpInfraUsecases.TextContent)
 			if !ok {
 				t.Error("Result content is not TextContent")
 				return
@@ -147,7 +147,7 @@ func TestHandleDatetimeCalc_Error(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "datetime_calc", Arguments: raw}}
+			request := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "datetime_calc", Arguments: raw}}
 
 			// ハンドラー関数を直接テスト
 			ctx := context.Background()

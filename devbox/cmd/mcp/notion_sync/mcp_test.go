@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // MockEnvironmentProvider はテスト用の環境変数プロバイダー
@@ -158,7 +158,7 @@ func TestHandlePatchPageWithMockRequest(t *testing.T) {
 	t.Setenv("NOTION_ENDPOINT_URL", "http://localhost:9999/invalid_endpoint")
 
 	// モックリクエストを作成
-	mockRequest := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "patch_page", Arguments: []byte(`{"markdown_content":"# Test Content","page_id":"test_page_id","toggle_h1":true,"toggle_h2":false,"toggle_h3":true}`)}}
+	mockRequest := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "patch_page", Arguments: []byte(`{"markdown_content":"# Test Content","page_id":"test_page_id","toggle_h1":true,"toggle_h2":false,"toggle_h3":true}`)}}
 
 	ctx := context.Background()
 
@@ -189,7 +189,7 @@ func TestHandlePatchPageMissingMarkdownContent(t *testing.T) {
 	t.Setenv("NOTION_ENDPOINT_URL", "http://localhost:8080/test")
 
 	// markdown_contentが不足しているモックリクエストを作成
-	mockRequest := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "patch_page", Arguments: []byte(`{"page_id":"test_page_id","toggle_h1":true}`)}}
+	mockRequest := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "patch_page", Arguments: []byte(`{"page_id":"test_page_id","toggle_h1":true}`)}}
 
 	ctx := context.Background()
 

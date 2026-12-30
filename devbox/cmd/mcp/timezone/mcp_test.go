@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // #==============================================================#
@@ -19,7 +18,7 @@ import (
 // createCallToolRequest はテスト用のCallToolRequestを作成します
 func createCallToolRequest(name string, arguments map[string]interface{}) *mcpInfraUsecases.CallToolRequest {
 	raw, _ := json.Marshal(arguments)
-	return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: name, Arguments: raw}}
+	return &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: name, Arguments: raw}}
 }
 
 // #==============================================================#

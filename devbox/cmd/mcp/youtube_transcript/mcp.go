@@ -15,9 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
@@ -269,15 +267,18 @@ func stripHTMLTags(input string) string {
 	return re.ReplaceAllString(input, "")
 }
 
-func addPromptIntoServer(s *mcp.Server) *mcp.Server {
-	prompt := &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the YouTube transcript client."}
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{
+func addPromptIntoServer(s *mcpInfraUsecases.Server) *mcpInfraUsecases.Server {
+	prompt := &mcpInfraUsecases.Prompt{
+		Name:        "system_prompt_01",
+		Description: "This is a prompt for the YouTube transcript client.",
+	}
+	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request *mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
 			Description: "System prompt for the YouTube transcript client.",
-			Messages: []*mcp.PromptMessage{
+			Messages: []*mcpInfraUsecases.PromptMessage{
 				{
 					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: &mcp.TextContent{Text: "You use this great client for YouTube transcript well."},
+					Content: &mcpInfraUsecases.TextContent{Text: "You use this great client for YouTube transcript well."},
 				},
 			},
 		}, nil
@@ -286,18 +287,29 @@ func addPromptIntoServer(s *mcp.Server) *mcp.Server {
 }
 
 // BuildYouTubeTranscriptServer はYouTube字幕取得MCPサーバーを構築します
-func createYouTubeTranscriptServer() (*mcp.Server, error) {
+func createYouTubeTranscriptServer() (*mcpInfraUsecases.Server, error) {
 	s := mcpInfra.NewServer("YouTube Transcript Service", "1.0.0")
 
 	// get_transcript ツールの設定
-	tool := official.NewTool("get_youtube_transcript", "Extract transcript from a YouTube video URL or ID",
-		official.Property{Name: "url", Type: "string", Required: true, Description: "YouTube video URL or ID"},
-		official.Property{Name: "lang", Type: "string", Description: "Language code for transcript (e.g., 'ko', 'en')"},
+	tool := mcpInfra.NewTool(
+		"get_youtube_transcript",
+		"Extract transcript from a YouTube video URL or ID",
+		mcpInfraUsecases.Property{
+			Name:        "url",
+			Type:        "string",
+			Required:    true,
+			Description: "YouTube video URL or ID",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "lang",
+			Type:        "string",
+			Description: "Language code for transcript (e.g., 'ko', 'en')",
+		},
 	)
 
 	transcriptService := NewYouTubeTranscriptService()
 
-	err := mcpInfra.AddTool(s, tool, func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	err := mcpInfra.AddTool(s, tool, func(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 		// タイムアウト付きコンテキストを作成（パフォーマンス改善）
 		_, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
@@ -355,7 +367,7 @@ func createYouTubeTranscriptServer() (*mcp.Server, error) {
 		// 結果の返却（メタデータとトランスクリプトを含む）
 		result := fmt.Sprintf("メタデータ:\n%s\n\n動画ID:%s、言語:%sの文字起こし:\n\n%s",
 			string(metadataJSON), videoID, lang, transcript)
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
+		return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: result}}}, nil
 	})
 	if err != nil {
 		return nil, err

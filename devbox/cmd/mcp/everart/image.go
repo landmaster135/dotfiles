@@ -7,8 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // GenerateImageRequest は画像生成リクエストを表します
@@ -81,7 +80,7 @@ func (c *EverArtClient) FetchGenerationWithPolling(id string) (*GenerationRespon
 }
 
 // HandleToGenerateImage は画像生成ツールのハンドラです
-func (c *EverArtClient) HandleToGenerateImage(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func (c *EverArtClient) HandleToGenerateImage(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	args := struct {
 		Prompt     string `json:"prompt"`
 		Model      string `json:"model"`
@@ -120,16 +119,17 @@ func (c *EverArtClient) HandleToGenerateImage(ctx context.Context, request *mcp.
 
 上記のURLをクリックして、画像を再度表示することもできます。`, model, prompt, completedGen.ImageURL)
 
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: resultText}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: resultText}}}, nil
 }
 
 // SetEverArtImageServer は受け取ったMCPサーバにEverArt用のツールを付与して、そのMCPサーバを返します。
-func SetEverArtImageServer(apiKey string, s *mcp.Server) error {
+func SetEverArtImageServer(apiKey string, s *mcpInfraUsecases.Server) error {
 	// EverArtクライアントを初期化
 	client := NewEverArtClient(apiKey)
 
 	// ツール: 画像生成
-	generateImageTool := official.NewTool("generate_image",
+	generateImageTool := mcpInfra.NewTool(
+		"generate_image",
 		"EverArtモデルを使用して画像を生成し、生成された画像を表示するためのクリック可能なリンクを返します。"+
 			"このツールは、ブラウザで画像を表示するためにクリックできるURLを返します。"+
 			"利用可能なモデル:\n"+
@@ -139,9 +139,22 @@ func SetEverArtImageServer(apiKey string, s *mcp.Server) error {
 			"- 7000:Recraft-Real: フォトリアルなスタイル\n"+
 			"- 8000:Recraft-Vector: ベクターアートスタイル\n"+
 			"\nレスポンスには、生成された画像を表示するための直接リンクが含まれます。",
-		official.Property{Name: "prompt", Type: "string", Required: true, Description: "希望する画像のテキスト説明"},
-		official.Property{Name: "model", Type: "string", Description: "モデルID (5000:FLUX1.1, 9000:FLUX1.1-ultra, 6000:SD3.5, 7000:Recraft-Real, 8000:Recraft-Vector)"},
-		official.Property{Name: "image_count", Type: "integer", Description: "生成する画像の数"},
+		mcpInfraUsecases.Property{
+			Name:        "prompt",
+			Type:        "string",
+			Required:    true,
+			Description: "希望する画像のテキスト説明",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "model",
+			Type:        "string",
+			Description: "モデルID (5000:FLUX1.1, 9000:FLUX1.1-ultra, 6000:SD3.5, 7000:Recraft-Real, 8000:Recraft-Vector)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "image_count",
+			Type:        "integer",
+			Description: "生成する画像の数",
+		},
 	)
 	return mcpInfra.AddTool(s, generateImageTool, client.HandleToGenerateImage)
 }

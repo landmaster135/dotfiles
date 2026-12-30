@@ -103,7 +103,8 @@ func (*OAuthRepository) Authorize(ctx context.Context, cfg *oauth2.Config, outpu
 	})
 	defer server.Close()
 	go func() { _ = server.Serve(listener) }()
-	if _, err := fmt.Fprintf(output, "Open this URL to authorize Google Drive:\n%s\n", configCopy.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier))); err != nil {
+	authorizationURL := configCopy.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.S256ChallengeOption(verifier))
+	if _, err := fmt.Fprintf(output, "Open this URL to authorize Google Drive:\n%s\n", authorizationURL); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)

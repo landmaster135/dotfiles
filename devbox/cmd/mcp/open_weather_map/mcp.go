@@ -6,14 +6,12 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
-	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 	"github.com/landmaster135/devbox/internal/open_weather_map/config"
 	"github.com/landmaster135/devbox/internal/open_weather_map/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpinfra.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
 
 type EnvironmentProvider interface{ GetEnv(string) string }
 type StandardEnvironmentProvider struct{}
@@ -28,7 +26,7 @@ func createConfigFromEnv(envProvider EnvironmentProvider, city string, maxDays i
 	return config.NewConfig(apiKey, city, maxDays)
 }
 
-func handleGetWeatherForecast(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleGetWeatherForecast(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	var args struct {
 		City    string `json:"city"`
 		MaxDays int    `json:"max_days"`
@@ -44,19 +42,45 @@ func handleGetWeatherForecast(ctx context.Context, request *mcp.CallToolRequest)
 	if err != nil {
 		return nil, fmt.Errorf("天気予報の取得に失敗しました: %w", err)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: result}}}, nil
 }
 
-func createOpenWeatherMapServer() (*mcp.Server, error) {
+func createOpenWeatherMapServer() (*mcpInfraUsecases.Server, error) {
 	s := mcpInfra.NewServer("OpenWeather Map", "1.0.0")
-	tool := official.NewTool("get_weather_forecast", "Get weather forecast for specified city using OpenWeather API",
-		official.Property{Name: "city", Type: "string", Required: true, Description: "City name (e.g., Tokyo,JP, London,UK, New York,US)"},
-		official.Property{Name: "max_days", Type: "integer", Required: true, Description: "Maximum number of days for forecast (1-5 days)"})
+	tool := mcpInfra.NewTool(
+		"get_weather_forecast",
+		"Get weather forecast for specified city using OpenWeather API",
+		mcpInfraUsecases.Property{
+			Name:        "city",
+			Type:        "string",
+			Required:    true,
+			Description: "City name (e.g., Tokyo,JP, London,UK, New York,US)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "max_days",
+			Type:        "integer",
+			Required:    true,
+			Description: "Maximum number of days for forecast (1-5 days)",
+		},
+	)
 	if err := mcpInfra.AddTool(s, tool, handleGetWeatherForecast); err != nil {
 		return nil, err
 	}
-	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "openweather_forecast_prompt", Description: "This is an OpenWeather API forecast prompt"}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{Description: "System prompt for OpenWeather API forecast.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You can use this tool to get weather forecasts for any city using the OpenWeather API. The tool requires OPENWEATHER_API_KEY environment variable to be set. Specify city names in the format 'City,CountryCode' (e.g., Tokyo,JP, London,UK)."}}}}, nil
+	mcpInfra.AddPrompt(s, &mcpInfraUsecases.Prompt{
+		Name:        "openweather_forecast_prompt",
+		Description: "This is an OpenWeather API forecast prompt",
+	}, func(context.Context, *mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
+			Description: "System prompt for OpenWeather API forecast.",
+			Messages: []*mcpInfraUsecases.PromptMessage{{
+				Role: mcpInfraUsecases.RoleAssistant,
+				Content: &mcpInfraUsecases.TextContent{
+					Text: "You can use this tool to get weather forecasts for any city using the OpenWeather API. " +
+						"The tool requires OPENWEATHER_API_KEY environment variable to be set. " +
+						"Specify city names in the format 'City,CountryCode' (e.g., Tokyo,JP, London,UK).",
+				},
+			}},
+		}, nil
 	})
 	return s, nil
 }

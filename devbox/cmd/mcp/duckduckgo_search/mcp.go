@@ -7,14 +7,12 @@ import (
 	"os"
 
 	"github.com/landmaster135/devbox/internal/duckduckgo_search/usecases"
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
-	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
-var mcpInfra = mcpinfra.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
 
-func handleWebSearch(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleWebSearch(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	args := struct {
 		Query string `json:"query"`
 		Count int    `json:"count"`
@@ -26,10 +24,10 @@ func handleWebSearch(ctx context.Context, request *mcp.CallToolRequest) (*mcp.Ca
 	if err != nil {
 		return nil, fmt.Errorf("web検索に失敗しました: %w", err)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: result}}}, nil
 }
 
-func handleInstantSearch(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleInstantSearch(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	var args struct {
 		Query string `json:"query"`
 	}
@@ -40,28 +38,61 @@ func handleInstantSearch(ctx context.Context, request *mcp.CallToolRequest) (*mc
 	if err != nil {
 		return nil, fmt.Errorf("instant answer検索に失敗しました: %w", err)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: result}}}, nil
 }
 
-func createDuckDuckGoSearchServer() (*mcp.Server, error) {
+func createDuckDuckGoSearchServer() (*mcpInfraUsecases.Server, error) {
 	s := mcpInfra.NewServer("DuckDuckGo Search", "1.0.0")
 	tools := []struct {
-		tool    *mcp.Tool
-		handler mcp.ToolHandler
+		tool    *mcpInfraUsecases.Tool
+		handler mcpInfraUsecases.ToolHandler
 	}{
-		{official.NewTool("duckduckgo_web_search", "Performs a web search using DuckDuckGo search engine, focusing on privacy and unbiased results. Returns organic search results without tracking or personalization. Maximum 20 results per request.",
-			official.Property{Name: "query", Type: "string", Required: true, Description: "Search query (any keywords you would use in DuckDuckGo search)"},
-			official.Property{Name: "count", Type: "integer", Description: "Number of results (1-20, default 10)"}), handleWebSearch},
-		{official.NewTool("duckduckgo_instant_search", "Performs an instant answer search using DuckDuckGo's Instant Answer API. Best for quick facts, definitions, calculations, and direct answers. Returns structured information including abstracts, definitions, and related topics.",
-			official.Property{Name: "query", Type: "string", Required: true, Description: "Search query for instant answers (e.g., 'weather Tokyo', 'what is Python', '2+2')"}), handleInstantSearch},
+		{mcpInfra.NewTool(
+			"duckduckgo_web_search",
+			"Performs a web search using DuckDuckGo search engine, focusing on privacy and unbiased "+
+				"results. Returns organic search results without tracking or personalization. Maximum 20 "+
+				"results per request.",
+			mcpInfraUsecases.Property{
+				Name:        "query",
+				Type:        "string",
+				Required:    true,
+				Description: "Search query (any keywords you would use in DuckDuckGo search)",
+			},
+			mcpInfraUsecases.Property{
+				Name:        "count",
+				Type:        "integer",
+				Description: "Number of results (1-20, default 10)",
+			},
+		), handleWebSearch},
+		{mcpInfra.NewTool(
+			"duckduckgo_instant_search",
+			"Performs an instant answer search using DuckDuckGo's Instant Answer API. Best for quick "+
+				"facts, definitions, calculations, and direct answers. Returns structured information "+
+				"including abstracts, definitions, and related topics.",
+			mcpInfraUsecases.Property{
+				Name:        "query",
+				Type:        "string",
+				Required:    true,
+				Description: "Search query for instant answers (e.g., 'weather Tokyo', 'what is Python', '2+2')",
+			},
+		), handleInstantSearch},
 	}
 	for _, entry := range tools {
 		if err := mcpInfra.AddTool(s, entry.tool, entry.handler); err != nil {
 			return nil, err
 		}
 	}
-	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a DuckDuckGo search engine prompt"}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{Description: "System prompt for DuckDuckGo search engine.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this DuckDuckGo search engine well for privacy-focused search results."}}}}, nil
+	mcpInfra.AddPrompt(s, &mcpInfraUsecases.Prompt{
+		Name:        "system_prompt_01",
+		Description: "This is a DuckDuckGo search engine prompt",
+	}, func(context.Context, *mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
+			Description: "System prompt for DuckDuckGo search engine.",
+			Messages: []*mcpInfraUsecases.PromptMessage{{
+				Role:    mcpInfraUsecases.RoleAssistant,
+				Content: &mcpInfraUsecases.TextContent{Text: "You use this DuckDuckGo search engine well for privacy-focused search results."},
+			}},
+		}, nil
 	})
 	return s, nil
 }

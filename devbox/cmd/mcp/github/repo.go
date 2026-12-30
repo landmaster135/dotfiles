@@ -5,7 +5,6 @@ import (
 
 	usecases "github.com/landmaster135/devbox/internal/github/usecases"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
@@ -108,25 +107,148 @@ func setGitHubRepositoryServer(token string, s *mcpInfraUsecases.Server) (*mcpIn
 	client := NewGitHubClient(token)
 
 	// ツール1: リポジトリ検索
-	searchRepositoriesTool := official.NewTool("search_repositories", "Search for GitHub repositories", official.Property{Name: "query", Type: "string", Required: true, Description: "Search query"}, official.Property{Name: "page", Type: "integer", Required: false, Description: "Page number (default: 1)"}, official.Property{Name: "per_page", Type: "integer", Required: false, Description: "Results per page (default: 30, max: 100)"})
+	searchRepositoriesTool := mcpInfra.NewTool(
+		"search_repositories",
+		"Search for GitHub repositories",
+		mcpInfraUsecases.Property{
+			Name:        "query",
+			Type:        "string",
+			Required:    true,
+			Description: "Search query",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Page number (default: 1)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "per_page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Results per page (default: 30, max: 100)",
+		},
+	)
 	if err := mcpInfra.AddTool(s, searchRepositoriesTool, client.handleToSearchRepositories); err != nil {
 		return nil, err
 	}
 
 	// ツール2: ユーザーリポジトリの検索
-	getUserRepositoriesTool := official.NewTool("get_user_repositories", "Get repositories for a specific GitHub user", official.Property{Name: "username", Type: "string", Required: true, Description: "GitHub username"}, official.Property{Name: "per_page", Type: "integer", Required: false, Description: "Results per page (default: 30, max: 100)"}, official.Property{Name: "page", Type: "integer", Required: false, Description: "Page number (default: 1)"}, official.Property{Name: "sort", Type: "string", Required: false, Description: "Sort field: created, updated, pushed, full_name (default: full_name)", Enum: []string{"created", "updated", "pushed", "full_name"}}, official.Property{Name: "direction", Type: "string", Required: false, Description: "Sort direction: asc or desc (default: desc)", Enum: []string{"asc", "desc"}}, official.Property{Name: "type", Type: "string", Required: false, Description: "Type of repositories to include: all, owner, member, public, private (default: all)", Enum: []string{"all", "owner", "member", "public", "private"}})
+	getUserRepositoriesTool := mcpInfra.NewTool(
+		"get_user_repositories",
+		"Get repositories for a specific GitHub user",
+		mcpInfraUsecases.Property{
+			Name:        "username",
+			Type:        "string",
+			Required:    true,
+			Description: "GitHub username",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "per_page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Results per page (default: 30, max: 100)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Page number (default: 1)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "sort",
+			Type:        "string",
+			Required:    false,
+			Description: "Sort field: created, updated, pushed, full_name (default: full_name)",
+			Enum:        []string{"created", "updated", "pushed", "full_name"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "direction",
+			Type:        "string",
+			Required:    false,
+			Description: "Sort direction: asc or desc (default: desc)",
+			Enum:        []string{"asc", "desc"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "type",
+			Type:        "string",
+			Required:    false,
+			Description: "Type of repositories to include: all, owner, member, public, private (default: all)",
+			Enum:        []string{"all", "owner", "member", "public", "private"},
+		},
+	)
 	if err := mcpInfra.AddTool(s, getUserRepositoriesTool, client.handleToGetUserRepositories); err != nil {
 		return nil, err
 	}
 
 	// ツール3: ファイル内容の取得
-	getFileContentsTool := official.NewTool("get_file_contents", "Get the contents of a file from a GitHub repository", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "path", Type: "string", Required: true, Description: "File path within the repository"}, official.Property{Name: "branch", Type: "string", Required: false, Description: "Branch name (default: repository's default branch)"})
+	getFileContentsTool := mcpInfra.NewTool(
+		"get_file_contents",
+		"Get the contents of a file from a GitHub repository",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "path",
+			Type:        "string",
+			Required:    true,
+			Description: "File path within the repository",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "branch",
+			Type:        "string",
+			Required:    false,
+			Description: "Branch name (default: repository's default branch)",
+		},
+	)
 	if err := mcpInfra.AddTool(s, getFileContentsTool, client.handleToGetFileContents); err != nil {
 		return nil, err
 	}
 
 	// ツール4: コミット一覧の取得
-	listCommitsTool := official.NewTool("list_commits", "Get list of commits of a branch in a GitHub repository", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "page", Type: "integer", Required: false, Description: "Page number (default: 1)"}, official.Property{Name: "per_page", Type: "integer", Required: false, Description: "Results per page (default: 30, max: 100)"}, official.Property{Name: "sha", Type: "string", Required: false, Description: "SHA or branch name to start listing commits from"})
+	listCommitsTool := mcpInfra.NewTool(
+		"list_commits",
+		"Get list of commits of a branch in a GitHub repository",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Page number (default: 1)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "per_page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Results per page (default: 30, max: 100)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "sha",
+			Type:        "string",
+			Required:    false,
+			Description: "SHA or branch name to start listing commits from",
+		},
+	)
 	if err := mcpInfra.AddTool(s, listCommitsTool, client.handleToListCommits); err != nil {
 		return nil, err
 	}

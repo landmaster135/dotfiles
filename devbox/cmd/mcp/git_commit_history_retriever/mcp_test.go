@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // #==============================================================#
@@ -14,9 +14,9 @@ import (
 // #==============================================================#
 
 // createMockCallToolRequest は実際のCallToolRequestを作成する
-func createMockCallToolRequest(arguments map[string]interface{}) *mcp.CallToolRequest {
+func createMockCallToolRequest(arguments map[string]interface{}) *mcpInfraUsecases.CallToolRequest {
 	raw, _ := json.Marshal(arguments)
-	return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "test_tool", Arguments: raw}}
+	return &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "test_tool", Arguments: raw}}
 }
 
 // #==============================================================#

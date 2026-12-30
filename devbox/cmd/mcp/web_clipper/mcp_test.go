@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
-func createMockCallToolRequest(arguments map[string]interface{}) *mcp.CallToolRequest {
+func createMockCallToolRequest(arguments map[string]interface{}) *mcpInfraUsecases.CallToolRequest {
 	raw, _ := json.Marshal(arguments)
-	return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "patch_markdown", Arguments: raw}}
+	return &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "patch_markdown", Arguments: raw}}
 }
 
 func TestCreateConfigFromRequest_Normal(t *testing.T) {
@@ -113,7 +113,7 @@ func TestHandlePatchMarkdown_Normal(t *testing.T) {
 		t.Fatal("result content is empty")
 	}
 
-	textContent, ok := result.Content[0].(*mcp.TextContent)
+	textContent, ok := result.Content[0].(*mcpInfraUsecases.TextContent)
 	if !ok {
 		t.Fatalf("unexpected content type: %T", result.Content[0])
 	}

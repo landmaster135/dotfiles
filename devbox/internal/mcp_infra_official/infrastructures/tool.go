@@ -1,4 +1,4 @@
-package official
+package infrastructures
 
 import "github.com/modelcontextprotocol/go-sdk/mcp"
 

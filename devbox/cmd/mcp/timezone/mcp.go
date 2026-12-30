@@ -6,15 +6,13 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
-	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 	"github.com/landmaster135/devbox/internal/timezone/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpinfra.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
 
-func requiredString(request *mcp.CallToolRequest, key string) (string, error) {
+func requiredString(request *mcpInfraUsecases.CallToolRequest, key string) (string, error) {
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
 		return "", err
@@ -27,11 +25,11 @@ func requiredString(request *mcp.CallToolRequest, key string) (string, error) {
 	}
 	return value, nil
 }
-func textResult(value string) *mcp.CallToolResult {
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: value}}}
+func textResult(value string) *mcpInfraUsecases.CallToolResult {
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: value}}}
 }
 
-func handleGetCurrentTimezone(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleGetCurrentTimezone(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	tz, err := requiredString(request, "timezone")
 	if err != nil {
 		return nil, err
@@ -42,7 +40,7 @@ func handleGetCurrentTimezone(ctx context.Context, request *mcp.CallToolRequest)
 	}
 	return textResult(result), nil
 }
-func handleConvertTimezone(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleConvertTimezone(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	datetime, err := requiredString(request, "datetime")
 	if err != nil {
 		return nil, err
@@ -61,7 +59,7 @@ func handleConvertTimezone(ctx context.Context, request *mcp.CallToolRequest) (*
 	}
 	return textResult(result), nil
 }
-func handleListAvailableTimezones(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleListAvailableTimezones(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	result, err := usecases.NewTimezoneService().HandleListAvailableTimezones()
 	if err != nil {
 		return nil, err
@@ -69,14 +67,47 @@ func handleListAvailableTimezones(ctx context.Context, request *mcp.CallToolRequ
 	return textResult(result), nil
 }
 
-func setTimezoneToolsServer(s *mcp.Server) (*mcp.Server, error) {
+func setTimezoneToolsServer(s *mcpInfraUsecases.Server) (*mcpInfraUsecases.Server, error) {
 	tools := []struct {
-		tool    *mcp.Tool
-		handler mcp.ToolHandler
+		tool    *mcpInfraUsecases.Tool
+		handler mcpInfraUsecases.ToolHandler
 	}{
-		{official.NewTool("get-current-timezone", "Get the current time in the specified timezone", official.Property{Name: "timezone", Type: "string", Required: true, Description: "The timezone to get the current time for"}), handleGetCurrentTimezone},
-		{official.NewTool("convert-timezone", "Convert time between timezones", official.Property{Name: "datetime", Type: "string", Required: true, Description: "The date and time to convert (e.g. 2025-03-31 12:00:00)"}, official.Property{Name: "from_timezone", Type: "string", Required: true, Description: "The source timezone"}, official.Property{Name: "to_timezone", Type: "string", Required: true, Description: "The target timezone"}), handleConvertTimezone},
-		{official.NewTool("list-available-timezones", "List all available timezones"), handleListAvailableTimezones},
+		{mcpInfra.NewTool(
+			"get-current-timezone",
+			"Get the current time in the specified timezone",
+			mcpInfraUsecases.Property{
+				Name:        "timezone",
+				Type:        "string",
+				Required:    true,
+				Description: "The timezone to get the current time for",
+			},
+		), handleGetCurrentTimezone},
+		{mcpInfra.NewTool(
+			"convert-timezone",
+			"Convert time between timezones",
+			mcpInfraUsecases.Property{
+				Name:        "datetime",
+				Type:        "string",
+				Required:    true,
+				Description: "The date and time to convert (e.g. 2025-03-31 12:00:00)",
+			},
+			mcpInfraUsecases.Property{
+				Name:        "from_timezone",
+				Type:        "string",
+				Required:    true,
+				Description: "The source timezone",
+			},
+			mcpInfraUsecases.Property{
+				Name:        "to_timezone",
+				Type:        "string",
+				Required:    true,
+				Description: "The target timezone",
+			},
+		), handleConvertTimezone},
+		{mcpInfra.NewTool(
+			"list-available-timezones",
+			"List all available timezones",
+		), handleListAvailableTimezones},
 	}
 	for _, entry := range tools {
 		if err := mcpInfra.AddTool(s, entry.tool, entry.handler); err != nil {
@@ -86,13 +117,24 @@ func setTimezoneToolsServer(s *mcp.Server) (*mcp.Server, error) {
 	return s, nil
 }
 
-func createTimezoneServer() (*mcp.Server, error) {
+func createTimezoneServer() (*mcpInfraUsecases.Server, error) {
 	s := mcpInfra.NewServer("Timezone Service", "1.0.0")
 	if _, err := setTimezoneToolsServer(s); err != nil {
 		return nil, err
 	}
-	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the timezone client."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{Description: "System prompt for the timezone client.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great client for timezone well."}}}}, nil
+	mcpInfra.AddPrompt(s, &mcpInfraUsecases.Prompt{
+		Name:        "system_prompt_01",
+		Description: "This is a prompt for the timezone client.",
+	}, func(context.Context, *mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
+			Description: "System prompt for the timezone client.",
+			Messages: []*mcpInfraUsecases.PromptMessage{
+				{
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: &mcpInfraUsecases.TextContent{Text: "You use this great client for timezone well."},
+				},
+			},
+		}, nil
 	})
 	return s, nil
 }

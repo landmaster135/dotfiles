@@ -42,26 +42,26 @@ type BoundingBox struct {
 
 // TextStyle はテキストスタイルを表します
 type TextStyle struct {
-	FontFamily        string  `json:"fontFamily,omitempty"`
-	FontWeight        float64 `json:"fontWeight,omitempty"`
-	FontSize          float64 `json:"fontSize,omitempty"`
-	LineHeight        string  `json:"lineHeight,omitempty"`
-	LetterSpacing     string  `json:"letterSpacing,omitempty"`
-	TextCase          string  `json:"textCase,omitempty"`
+	FontFamily          string  `json:"fontFamily,omitempty"`
+	FontWeight          float64 `json:"fontWeight,omitempty"`
+	FontSize            float64 `json:"fontSize,omitempty"`
+	LineHeight          string  `json:"lineHeight,omitempty"`
+	LetterSpacing       string  `json:"letterSpacing,omitempty"`
+	TextCase            string  `json:"textCase,omitempty"`
 	TextAlignHorizontal string  `json:"textAlignHorizontal,omitempty"`
 	TextAlignVertical   string  `json:"textAlignVertical,omitempty"`
 }
 
 // SimplifiedFill は塗りつぶしの簡略化された構造を表します
 type SimplifiedFill struct {
-	Type                  string    `json:"type,omitempty"`
-	Hex                   string    `json:"hex,omitempty"`
-	RGBA                  string    `json:"rgba,omitempty"`
-	Opacity               float64   `json:"opacity,omitempty"`
-	ImageRef              string    `json:"imageRef,omitempty"`
-	ScaleMode             string    `json:"scaleMode,omitempty"`
-	GradientHandlePositions []Vector  `json:"gradientHandlePositions,omitempty"`
-	GradientStops         []GradientStop `json:"gradientStops,omitempty"`
+	Type                    string         `json:"type,omitempty"`
+	Hex                     string         `json:"hex,omitempty"`
+	RGBA                    string         `json:"rgba,omitempty"`
+	Opacity                 float64        `json:"opacity,omitempty"`
+	ImageRef                string         `json:"imageRef,omitempty"`
+	ScaleMode               string         `json:"scaleMode,omitempty"`
+	GradientHandlePositions []Vector       `json:"gradientHandlePositions,omitempty"`
+	GradientStops           []GradientStop `json:"gradientStops,omitempty"`
 }
 
 // Vector はベクトル座標を表します
@@ -97,13 +97,13 @@ type SimplifiedEffects struct {
 
 // Shadow は影の効果を表します
 type Shadow struct {
-	Type     string  `json:"type"`
-	Color    string  `json:"color"`
-	OffsetX  float64 `json:"offsetX"`
-	OffsetY  float64 `json:"offsetY"`
-	Radius   float64 `json:"radius"`
-	Spread   float64 `json:"spread,omitempty"`
-	Visible  bool    `json:"visible"`
+	Type      string  `json:"type"`
+	Color     string  `json:"color"`
+	OffsetX   float64 `json:"offsetX"`
+	OffsetY   float64 `json:"offsetY"`
+	Radius    float64 `json:"radius"`
+	Spread    float64 `json:"spread,omitempty"`
+	Visible   bool    `json:"visible"`
 	BlendMode string  `json:"blendMode,omitempty"`
 }
 
@@ -154,10 +154,10 @@ type FigmaFileResponse struct {
 
 // FigmaFileNodesResponse はFigma APIのノードレスポンスを表します
 type FigmaFileNodesResponse struct {
-	Name         string                        `json:"name"`
-	LastModified string                        `json:"lastModified"`
-	ThumbnailURL string                        `json:"thumbnailUrl,omitempty"`
-	Nodes        map[string]FigmaNodeResponse  `json:"nodes"`
+	Name         string                       `json:"name"`
+	LastModified string                       `json:"lastModified"`
+	ThumbnailURL string                       `json:"thumbnailUrl,omitempty"`
+	Nodes        map[string]FigmaNodeResponse `json:"nodes"`
 }
 
 // FigmaNodeResponse はFigma APIのノードレスポンスを表します
@@ -167,47 +167,47 @@ type FigmaNodeResponse struct {
 
 // FigmaDocumentNode はFigmaドキュメントノードを表します
 type FigmaDocumentNode struct {
-	ID          string             `json:"id"`
-	Name        string             `json:"name"`
-	Type        string             `json:"type"`
-	Visible     *bool              `json:"visible,omitempty"`
-	Children    []FigmaDocumentNode `json:"children,omitempty"`
-	Fills       []FigmaFill        `json:"fills,omitempty"`
-	Strokes     []FigmaFill        `json:"strokes,omitempty"`
-	StrokeWeight float64            `json:"strokeWeight,omitempty"`
-	StrokeAlign  string             `json:"strokeAlign,omitempty"`
-	Effects     []FigmaEffect      `json:"effects,omitempty"`
-	Style       *FigmaStyle        `json:"style,omitempty"`
-	Characters  string             `json:"characters,omitempty"`
-	Opacity     float64            `json:"opacity,omitempty"`
-	CornerRadius float64           `json:"cornerRadius,omitempty"`
-	RectangleCornerRadii []float64 `json:"rectangleCornerRadii,omitempty"`
-	LayoutMode  string             `json:"layoutMode,omitempty"`
-	PrimaryAxisSizingMode string   `json:"primaryAxisSizingMode,omitempty"`
-	CounterAxisSizingMode string   `json:"counterAxisSizingMode,omitempty"`
-	PrimaryAxisAlignItems string   `json:"primaryAxisAlignItems,omitempty"`
-	CounterAxisAlignItems string   `json:"counterAxisAlignItems,omitempty"`
-	PaddingLeft  float64           `json:"paddingLeft,omitempty"`
-	PaddingRight float64           `json:"paddingRight,omitempty"`
-	PaddingTop   float64           `json:"paddingTop,omitempty"`
-	PaddingBottom float64          `json:"paddingBottom,omitempty"`
-	ItemSpacing  float64           `json:"itemSpacing,omitempty"`
-	LayoutAlign  string            `json:"layoutAlign,omitempty"`
-	LayoutGrow   float64           `json:"layoutGrow,omitempty"`
-	AbsoluteBoundingBox *BoundingBox `json:"absoluteBoundingBox,omitempty"`
+	ID                    string              `json:"id"`
+	Name                  string              `json:"name"`
+	Type                  string              `json:"type"`
+	Visible               *bool               `json:"visible,omitempty"`
+	Children              []FigmaDocumentNode `json:"children,omitempty"`
+	Fills                 []FigmaFill         `json:"fills,omitempty"`
+	Strokes               []FigmaFill         `json:"strokes,omitempty"`
+	StrokeWeight          float64             `json:"strokeWeight,omitempty"`
+	StrokeAlign           string              `json:"strokeAlign,omitempty"`
+	Effects               []FigmaEffect       `json:"effects,omitempty"`
+	Style                 *FigmaStyle         `json:"style,omitempty"`
+	Characters            string              `json:"characters,omitempty"`
+	Opacity               float64             `json:"opacity,omitempty"`
+	CornerRadius          float64             `json:"cornerRadius,omitempty"`
+	RectangleCornerRadii  []float64           `json:"rectangleCornerRadii,omitempty"`
+	LayoutMode            string              `json:"layoutMode,omitempty"`
+	PrimaryAxisSizingMode string              `json:"primaryAxisSizingMode,omitempty"`
+	CounterAxisSizingMode string              `json:"counterAxisSizingMode,omitempty"`
+	PrimaryAxisAlignItems string              `json:"primaryAxisAlignItems,omitempty"`
+	CounterAxisAlignItems string              `json:"counterAxisAlignItems,omitempty"`
+	PaddingLeft           float64             `json:"paddingLeft,omitempty"`
+	PaddingRight          float64             `json:"paddingRight,omitempty"`
+	PaddingTop            float64             `json:"paddingTop,omitempty"`
+	PaddingBottom         float64             `json:"paddingBottom,omitempty"`
+	ItemSpacing           float64             `json:"itemSpacing,omitempty"`
+	LayoutAlign           string              `json:"layoutAlign,omitempty"`
+	LayoutGrow            float64             `json:"layoutGrow,omitempty"`
+	AbsoluteBoundingBox   *BoundingBox        `json:"absoluteBoundingBox,omitempty"`
 }
 
 // FigmaFill はFigmaの塗りつぶしを表します
 type FigmaFill struct {
-	Type                  string    `json:"type"`
-	Visible               bool      `json:"visible"`
-	Opacity               float64   `json:"opacity,omitempty"`
-	Color                 *FigmaColor `json:"color,omitempty"`
-	BlendMode             string    `json:"blendMode,omitempty"`
-	GradientHandlePositions []Vector  `json:"gradientHandlePositions,omitempty"`
-	GradientStops         []FigmaGradientStop `json:"gradientStops,omitempty"`
-	ScaleMode             string    `json:"scaleMode,omitempty"`
-	ImageRef              string    `json:"imageRef,omitempty"`
+	Type                    string              `json:"type"`
+	Visible                 bool                `json:"visible"`
+	Opacity                 float64             `json:"opacity,omitempty"`
+	Color                   *FigmaColor         `json:"color,omitempty"`
+	BlendMode               string              `json:"blendMode,omitempty"`
+	GradientHandlePositions []Vector            `json:"gradientHandlePositions,omitempty"`
+	GradientStops           []FigmaGradientStop `json:"gradientStops,omitempty"`
+	ScaleMode               string              `json:"scaleMode,omitempty"`
+	ImageRef                string              `json:"imageRef,omitempty"`
 }
 
 // FigmaColor はFigmaの色を表します
@@ -226,24 +226,24 @@ type FigmaGradientStop struct {
 
 // FigmaEffect はFigmaのエフェクトを表します
 type FigmaEffect struct {
-	Type     string     `json:"type"`
-	Visible  bool       `json:"visible"`
-	Radius   float64    `json:"radius,omitempty"`
-	Color    *FigmaColor `json:"color,omitempty"`
-	Offset   *Vector    `json:"offset,omitempty"`
-	Spread   float64    `json:"spread,omitempty"`
-	BlendMode string     `json:"blendMode,omitempty"`
+	Type      string      `json:"type"`
+	Visible   bool        `json:"visible"`
+	Radius    float64     `json:"radius,omitempty"`
+	Color     *FigmaColor `json:"color,omitempty"`
+	Offset    *Vector     `json:"offset,omitempty"`
+	Spread    float64     `json:"spread,omitempty"`
+	BlendMode string      `json:"blendMode,omitempty"`
 }
 
 // FigmaStyle はFigmaのスタイルを表します
 type FigmaStyle struct {
-	FontFamily        string  `json:"fontFamily,omitempty"`
-	FontWeight        float64 `json:"fontWeight,omitempty"`
-	FontSize          float64 `json:"fontSize,omitempty"`
-	LineHeightPx      float64 `json:"lineHeightPx,omitempty"`
-	LetterSpacing     float64 `json:"letterSpacing,omitempty"`
-	TextCase          string  `json:"textCase,omitempty"`
-	TextDecoration    string  `json:"textDecoration,omitempty"`
+	FontFamily          string  `json:"fontFamily,omitempty"`
+	FontWeight          float64 `json:"fontWeight,omitempty"`
+	FontSize            float64 `json:"fontSize,omitempty"`
+	LineHeightPx        float64 `json:"lineHeightPx,omitempty"`
+	LetterSpacing       float64 `json:"letterSpacing,omitempty"`
+	TextCase            string  `json:"textCase,omitempty"`
+	TextDecoration      string  `json:"textDecoration,omitempty"`
 	TextAlignHorizontal string  `json:"textAlignHorizontal,omitempty"`
 	TextAlignVertical   string  `json:"textAlignVertical,omitempty"`
 }
@@ -338,9 +338,9 @@ func parseNode(globalVars GlobalVars, node FigmaDocumentNode, parent FigmaDocume
 	// スタイルの処理
 	if node.Style != nil {
 		textStyle := TextStyle{
-			FontFamily:        node.Style.FontFamily,
-			FontWeight:        node.Style.FontWeight,
-			FontSize:          node.Style.FontSize,
+			FontFamily:          node.Style.FontFamily,
+			FontWeight:          node.Style.FontWeight,
+			FontSize:            node.Style.FontSize,
 			TextAlignHorizontal: node.Style.TextAlignHorizontal,
 			TextAlignVertical:   node.Style.TextAlignVertical,
 		}
@@ -416,14 +416,14 @@ func parseNode(globalVars GlobalVars, node FigmaDocumentNode, parent FigmaDocume
 				case "DROP_SHADOW", "INNER_SHADOW":
 					if effect.Color != nil && effect.Offset != nil {
 						shadow := Shadow{
-							Type:     effect.Type,
-							Color:    fmt.Sprintf("rgba(%d, %d, %d, %.2f)",
+							Type: effect.Type,
+							Color: fmt.Sprintf("rgba(%d, %d, %d, %.2f)",
 								int(effect.Color.R*255), int(effect.Color.G*255), int(effect.Color.B*255), effect.Color.A),
-							OffsetX:  effect.Offset.X,
-							OffsetY:  effect.Offset.Y,
-							Radius:   effect.Radius,
-							Spread:   effect.Spread,
-							Visible:  effect.Visible,
+							OffsetX:   effect.Offset.X,
+							OffsetY:   effect.Offset.Y,
+							Radius:    effect.Radius,
+							Spread:    effect.Spread,
+							Visible:   effect.Visible,
 							BlendMode: effect.BlendMode,
 						}
 						effects.Shadows = append(effects.Shadows, shadow)

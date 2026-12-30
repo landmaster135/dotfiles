@@ -8,14 +8,12 @@ import (
 
 	"github.com/landmaster135/devbox/internal/context7/domain/models"
 	"github.com/landmaster135/devbox/internal/context7/usecases"
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
-	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
-var mcpInfra = mcpinfra.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
 
-func handleSearchLibrary(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleSearchLibrary(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	var args struct {
 		LibraryName string `json:"library_name"`
 	}
@@ -30,10 +28,10 @@ func handleSearchLibrary(ctx context.Context, request *mcp.CallToolRequest) (*mc
 	if err != nil {
 		return nil, fmt.Errorf("検索結果のJSON変換に失敗しました: %w", err)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(result)}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: string(result)}}}, nil
 }
 
-func handleGetLibraryDocs(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+func handleGetLibraryDocs(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	args := struct {
 		LibraryID string `json:"library_id"`
 		Topic     string `json:"topic"`
@@ -53,29 +51,64 @@ func handleGetLibraryDocs(ctx context.Context, request *mcp.CallToolRequest) (*m
 	if err != nil {
 		return nil, fmt.Errorf("ドキュメント取得に失敗しました: %w", err)
 	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: docs}}}, nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: docs}}}, nil
 }
 
-func createContext7Server() (*mcp.Server, error) {
+func createContext7Server() (*mcpInfraUsecases.Server, error) {
 	s := mcpInfra.NewServer("Context7 Library Documentation", "1.0.0")
 	tools := []struct {
-		tool    *mcp.Tool
-		handler mcp.ToolHandler
+		tool    *mcpInfraUsecases.Tool
+		handler mcpInfraUsecases.ToolHandler
 	}{
-		{official.NewTool("search_library", "Context7でライブラリを検索してContext7互換IDを取得します",
-			official.Property{Name: "library_name", Type: "string", Required: true, Description: "検索するライブラリ名（例: react, next.js）"}), handleSearchLibrary},
-		{official.NewTool("get_library_docs", "Context7互換ライブラリIDからドキュメントを取得します",
-			official.Property{Name: "library_id", Type: "string", Required: true, Description: "Context7互換ライブラリID（例: /facebook/react）"},
-			official.Property{Name: "topic", Type: "string", Description: "特定のトピックに焦点を当てる（例: hooks, routing）"},
-			official.Property{Name: "tokens", Type: "integer", Description: "取得する最大トークン数（デフォルト: 10000）"}), handleGetLibraryDocs},
+		{mcpInfra.NewTool(
+			"search_library",
+			"Context7でライブラリを検索してContext7互換IDを取得します",
+			mcpInfraUsecases.Property{
+				Name:        "library_name",
+				Type:        "string",
+				Required:    true,
+				Description: "検索するライブラリ名（例: react, next.js）",
+			},
+		), handleSearchLibrary},
+		{mcpInfra.NewTool(
+			"get_library_docs",
+			"Context7互換ライブラリIDからドキュメントを取得します",
+			mcpInfraUsecases.Property{
+				Name:        "library_id",
+				Type:        "string",
+				Required:    true,
+				Description: "Context7互換ライブラリID（例: /facebook/react）",
+			},
+			mcpInfraUsecases.Property{
+				Name:        "topic",
+				Type:        "string",
+				Description: "特定のトピックに焦点を当てる（例: hooks, routing）",
+			},
+			mcpInfraUsecases.Property{
+				Name:        "tokens",
+				Type:        "integer",
+				Description: "取得する最大トークン数（デフォルト: 10000）",
+			},
+		), handleGetLibraryDocs},
 	}
 	for _, entry := range tools {
 		if err := mcpInfra.AddTool(s, entry.tool, entry.handler); err != nil {
 			return nil, err
 		}
 	}
-	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "context7_system_prompt", Description: "Context7ライブラリドキュメント取得用のシステムプロンプト"}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{Description: "Context7を使用してライブラリドキュメントを効果的に取得するためのシステムプロンプト", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "Context7を使用して最新のライブラリドキュメントを取得し、開発者に有用な情報を提供します。まずライブラリを検索してIDを取得し、その後ドキュメントを取得してください。"}}}}, nil
+	mcpInfra.AddPrompt(s, &mcpInfraUsecases.Prompt{
+		Name:        "context7_system_prompt",
+		Description: "Context7ライブラリドキュメント取得用のシステムプロンプト",
+	}, func(context.Context, *mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
+			Description: "Context7を使用してライブラリドキュメントを効果的に取得するためのシステムプロンプト",
+			Messages: []*mcpInfraUsecases.PromptMessage{{
+				Role: mcpInfraUsecases.RoleAssistant,
+				Content: &mcpInfraUsecases.TextContent{
+					Text: "Context7を使用して最新のライブラリドキュメントを取得し、開発者に有用な情報を提供します。まずライブラリを検索してIDを取得し、その後ドキュメントを取得してください。",
+				},
+			}},
+		}, nil
 	})
 	return s, nil
 }

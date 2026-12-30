@@ -5,13 +5,12 @@ import (
 	"fmt"
 	"os"
 
-	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
-var mcpInfra = mcpinfra.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
 
-func createEverArtServer() (*mcp.Server, error) {
+func createEverArtServer() (*mcpInfraUsecases.Server, error) {
 	apiKey := os.Getenv("EVERART_API_KEY")
 	if apiKey == "" {
 		fmt.Fprintln(os.Stderr, "Warning: EVERART_API_KEY environment variable not set. API will not function correctly.")
@@ -20,8 +19,19 @@ func createEverArtServer() (*mcp.Server, error) {
 	if err := SetEverArtImageServer(apiKey, s); err != nil {
 		return nil, err
 	}
-	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the EverArt client."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		return &mcp.GetPromptResult{Description: "System prompt for the EverArt client.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great client for EverArt well."}}}}, nil
+	mcpInfra.AddPrompt(s, &mcpInfraUsecases.Prompt{
+		Name:        "system_prompt_01",
+		Description: "This is a prompt for the EverArt client.",
+	}, func(context.Context, *mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
+		return &mcpInfraUsecases.GetPromptResult{
+			Description: "System prompt for the EverArt client.",
+			Messages: []*mcpInfraUsecases.PromptMessage{
+				{
+					Role:    mcpInfraUsecases.RoleAssistant,
+					Content: &mcpInfraUsecases.TextContent{Text: "You use this great client for EverArt well."},
+				},
+			},
+		}, nil
 	})
 	return s, nil
 }

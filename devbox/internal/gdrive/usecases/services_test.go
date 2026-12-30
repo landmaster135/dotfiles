@@ -102,7 +102,7 @@ func TestService_Connect_MissingToken(t *testing.T) {
 		ReadTokenFunc:  func(string) (*oauth2.Token, error) { return nil, want },
 	}
 	err := NewService(auth, nil).Connect(context.Background(), "credentials.json", "token.json")
-	if !errors.Is(err, want) || !strings.Contains(err.Error(), "gdrive-auth") {
+	if !errors.Is(err, want) || !errors.Is(err, ErrTokenUnavailable) {
 		t.Fatalf("error: %v", err)
 	}
 }

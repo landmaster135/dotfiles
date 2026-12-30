@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 	"github.com/landmaster135/devbox/internal/mcp_remote/config"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -128,7 +128,7 @@ func (p *ProxyTransport) Start(parent context.Context) error {
 }
 
 func (p *ProxyTransport) newServer(ctx context.Context, session *mcp.ClientSession) (*mcp.Server, error) {
-	adapter := mcpinfra.NewService(nil).Official()
+	adapter := mcpInfraUsecases.NewService(nil).Official()
 	server := adapter.NewServer("MCP Remote Proxy", "1.0.0")
 	names := make(map[string]bool)
 	for tool, err := range session.Tools(ctx, nil) {

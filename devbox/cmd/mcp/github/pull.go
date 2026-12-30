@@ -5,7 +5,6 @@ import (
 
 	usecases "github.com/landmaster135/devbox/internal/github/usecases"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
@@ -318,67 +317,435 @@ func setGitHubPullRequestServer(token string, s *mcpInfraUsecases.Server) (*mcpI
 	handler := NewPullRequestHandler(token)
 
 	// ツール1: プルリクエストの作成
-	createPullRequestTool := official.NewTool("create_pull_request", "Create a new pull request in a GitHub repository", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "title", Type: "string", Required: true, Description: "Pull request title"}, official.Property{Name: "head", Type: "string", Required: true, Description: "The name of the branch where your changes are implemented"}, official.Property{Name: "base", Type: "string", Required: true, Description: "The name of the branch you want the changes pulled into"}, official.Property{Name: "body", Type: "string", Required: false, Description: "Pull request body"}, official.Property{Name: "draft", Type: "boolean", Required: false, Description: "Whether to create a draft pull request"})
+	createPullRequestTool := mcpInfra.NewTool(
+		"create_pull_request",
+		"Create a new pull request in a GitHub repository",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "title",
+			Type:        "string",
+			Required:    true,
+			Description: "Pull request title",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "head",
+			Type:        "string",
+			Required:    true,
+			Description: "The name of the branch where your changes are implemented",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "base",
+			Type:        "string",
+			Required:    true,
+			Description: "The name of the branch you want the changes pulled into",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "body",
+			Type:        "string",
+			Required:    false,
+			Description: "Pull request body",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "draft",
+			Type:        "boolean",
+			Required:    false,
+			Description: "Whether to create a draft pull request",
+		},
+	)
 	if err := mcpInfra.AddTool(s, createPullRequestTool, handler.handleToCreatePullRequest); err != nil {
 		return nil, err
 	}
 
 	// ツール2: プルリクエストレビューの作成
-	createPullRequestReviewTool := official.NewTool("create_pull_request_review", "Create a review on a pull request", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "pull_number", Type: "integer", Required: true, Description: "Pull request number"}, official.Property{Name: "event", Type: "string", Required: false, Description: "Review event: APPROVE, REQUEST_CHANGES, COMMENT", Enum: []string{"APPROVE", "REQUEST_CHANGES", "COMMENT"}}, official.Property{Name: "body", Type: "string", Required: false, Description: "Review body"})
+	createPullRequestReviewTool := mcpInfra.NewTool(
+		"create_pull_request_review",
+		"Create a review on a pull request",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "pull_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Pull request number",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "event",
+			Type:        "string",
+			Required:    false,
+			Description: "Review event: APPROVE, REQUEST_CHANGES, COMMENT",
+			Enum:        []string{"APPROVE", "REQUEST_CHANGES", "COMMENT"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "body",
+			Type:        "string",
+			Required:    false,
+			Description: "Review body",
+		},
+	)
 	if err := mcpInfra.AddTool(s, createPullRequestReviewTool, handler.handleToCreatePullRequestReview); err != nil {
 		return nil, err
 	}
 
 	// ツール3: プルリクエストのマージ
-	mergePullRequestTool := official.NewTool("merge_pull_request", "Merge a pull request", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "pull_number", Type: "integer", Required: true, Description: "Pull request number"}, official.Property{Name: "commit_title", Type: "string", Required: false, Description: "Title for the automatic commit message"}, official.Property{Name: "commit_message", Type: "string", Required: false, Description: "Extra detail to append to automatic commit message"}, official.Property{Name: "merge_method", Type: "string", Required: false, Description: "Merge method to use: merge, squash, rebase", Enum: []string{"merge", "squash", "rebase"}})
+	mergePullRequestTool := mcpInfra.NewTool(
+		"merge_pull_request",
+		"Merge a pull request",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "pull_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Pull request number",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "commit_title",
+			Type:        "string",
+			Required:    false,
+			Description: "Title for the automatic commit message",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "commit_message",
+			Type:        "string",
+			Required:    false,
+			Description: "Extra detail to append to automatic commit message",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "merge_method",
+			Type:        "string",
+			Required:    false,
+			Description: "Merge method to use: merge, squash, rebase",
+			Enum:        []string{"merge", "squash", "rebase"},
+		},
+	)
 	if err := mcpInfra.AddTool(s, mergePullRequestTool, handler.handleToMergePullRequest); err != nil {
 		return nil, err
 	}
 
 	// ツール4: プルリクエストのファイル一覧取得
-	getPullRequestFilesTool := official.NewTool("get_pull_request_files", "Get the list of files changed in a pull request", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "pull_number", Type: "integer", Required: true, Description: "Pull request number"})
+	getPullRequestFilesTool := mcpInfra.NewTool(
+		"get_pull_request_files",
+		"Get the list of files changed in a pull request",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "pull_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Pull request number",
+		},
+	)
 	if err := mcpInfra.AddTool(s, getPullRequestFilesTool, handler.handleToGetPullRequestFiles); err != nil {
 		return nil, err
 	}
 
 	// ツール5: プルリクエストのステータス取得
-	getPullRequestStatusTool := official.NewTool("get_pull_request_status", "Get the combined status of all status checks for a pull request", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "pull_number", Type: "integer", Required: true, Description: "Pull request number"})
+	getPullRequestStatusTool := mcpInfra.NewTool(
+		"get_pull_request_status",
+		"Get the combined status of all status checks for a pull request",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "pull_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Pull request number",
+		},
+	)
 	if err := mcpInfra.AddTool(s, getPullRequestStatusTool, handler.handleToGetPullRequestStatus); err != nil {
 		return nil, err
 	}
 
 	// ツール6: プルリクエストブランチの更新
-	updatePullRequestBranchTool := official.NewTool("update_pull_request_branch", "Update a pull request branch with the latest changes from the base branch", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "pull_number", Type: "integer", Required: true, Description: "Pull request number"}, official.Property{Name: "expected_head_sha", Type: "string", Required: false, Description: "The expected SHA of the pull request head"})
+	updatePullRequestBranchTool := mcpInfra.NewTool(
+		"update_pull_request_branch",
+		"Update a pull request branch with the latest changes from the base branch",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "pull_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Pull request number",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "expected_head_sha",
+			Type:        "string",
+			Required:    false,
+			Description: "The expected SHA of the pull request head",
+		},
+	)
 	if err := mcpInfra.AddTool(s, updatePullRequestBranchTool, handler.handleToUpdatePullRequestBranch); err != nil {
 		return nil, err
 	}
 
 	// ツール7: プルリクエストコメントの取得
-	getPullRequestCommentsTool := official.NewTool("get_pull_request_comments", "Get the review comments on a pull request", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "pull_number", Type: "integer", Required: true, Description: "Pull request number"})
+	getPullRequestCommentsTool := mcpInfra.NewTool(
+		"get_pull_request_comments",
+		"Get the review comments on a pull request",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "pull_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Pull request number",
+		},
+	)
 	if err := mcpInfra.AddTool(s, getPullRequestCommentsTool, handler.handleToGetPullRequestComments); err != nil {
 		return nil, err
 	}
 
 	// ツール8: プルリクエストレビューの取得
-	getPullRequestReviewsTool := official.NewTool("get_pull_request_reviews", "Get the reviews on a pull request", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "pull_number", Type: "integer", Required: true, Description: "Pull request number"})
+	getPullRequestReviewsTool := mcpInfra.NewTool(
+		"get_pull_request_reviews",
+		"Get the reviews on a pull request",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "pull_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Pull request number",
+		},
+	)
 	if err := mcpInfra.AddTool(s, getPullRequestReviewsTool, handler.handleToGetPullRequestReviews); err != nil {
 		return nil, err
 	}
 
 	// ツール9: プルリクエスト一覧の取得
-	listPullRequestsTool := official.NewTool("list_pull_requests", "List and filter repository pull requests", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "state", Type: "string", Required: false, Description: "Pull request state: open, closed, or all (default: open)", Enum: []string{"open", "closed", "all"}}, official.Property{Name: "sort", Type: "string", Required: false, Description: "Sort field: created, updated, popularity, long-running (default: created)", Enum: []string{"created", "updated", "popularity", "long-running"}}, official.Property{Name: "direction", Type: "string", Required: false, Description: "Sort direction: asc or desc (default: desc)", Enum: []string{"asc", "desc"}}, official.Property{Name: "per_page", Type: "integer", Required: false, Description: "Results per page (default: 30, max: 100)"}, official.Property{Name: "page", Type: "integer", Required: false, Description: "Page number (default: 1)"}, official.Property{Name: "head", Type: "string", Required: false, Description: "Filter by head user or head organization and branch name in the format of 'user:ref-name' or 'organization:ref-name'"}, official.Property{Name: "base", Type: "string", Required: false, Description: "Filter by base branch name"})
+	listPullRequestsTool := mcpInfra.NewTool(
+		"list_pull_requests",
+		"List and filter repository pull requests",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "state",
+			Type:        "string",
+			Required:    false,
+			Description: "Pull request state: open, closed, or all (default: open)",
+			Enum:        []string{"open", "closed", "all"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "sort",
+			Type:        "string",
+			Required:    false,
+			Description: "Sort field: created, updated, popularity, long-running (default: created)",
+			Enum:        []string{"created", "updated", "popularity", "long-running"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "direction",
+			Type:        "string",
+			Required:    false,
+			Description: "Sort direction: asc or desc (default: desc)",
+			Enum:        []string{"asc", "desc"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "per_page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Results per page (default: 30, max: 100)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Page number (default: 1)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "head",
+			Type:        "string",
+			Required:    false,
+			Description: "Filter by head user or head organization and branch name in the format of 'user:ref-name' or 'organization:ref-name'",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "base",
+			Type:        "string",
+			Required:    false,
+			Description: "Filter by base branch name",
+		},
+	)
 	if err := mcpInfra.AddTool(s, listPullRequestsTool, handler.handleToListPullRequests); err != nil {
 		return nil, err
 	}
 
 	// ツール10: 現在のブランチを使用したプルリクエストの作成
-	createPullRequestWithCurrentBranchTool := official.NewTool("create_pull_request_with_current_branch", "Create a new pull request using the current Git branch from specified repository path", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "title", Type: "string", Required: true, Description: "Pull request title"}, official.Property{Name: "base", Type: "string", Required: true, Description: "The name of the branch you want the changes pulled into"}, official.Property{Name: "repo_path", Type: "string", Required: true, Description: "Absolute path to the local Git repository"}, official.Property{Name: "body", Type: "string", Required: false, Description: "Pull request body"}, official.Property{Name: "draft", Type: "boolean", Required: false, Description: "Whether to create a draft pull request"})
+	createPullRequestWithCurrentBranchTool := mcpInfra.NewTool(
+		"create_pull_request_with_current_branch",
+		"Create a new pull request using the current Git branch from specified repository path",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "title",
+			Type:        "string",
+			Required:    true,
+			Description: "Pull request title",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "base",
+			Type:        "string",
+			Required:    true,
+			Description: "The name of the branch you want the changes pulled into",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo_path",
+			Type:        "string",
+			Required:    true,
+			Description: "Absolute path to the local Git repository",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "body",
+			Type:        "string",
+			Required:    false,
+			Description: "Pull request body",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "draft",
+			Type:        "boolean",
+			Required:    false,
+			Description: "Whether to create a draft pull request",
+		},
+	)
 	if err := mcpInfra.AddTool(s, createPullRequestWithCurrentBranchTool, handler.handleToCreatePullRequestWithCurrentBranch); err != nil {
 		return nil, err
 	}
 
 	// ツール11: プルリクエストの更新
-	updatePullRequestTool := official.NewTool("update_pull_request", "Update an existing pull request in a GitHub repository", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "pull_number", Type: "integer", Required: true, Description: "Pull request number"}, official.Property{Name: "title", Type: "string", Required: false, Description: "New pull request title"}, official.Property{Name: "body", Type: "string", Required: false, Description: "New pull request body"})
+	updatePullRequestTool := mcpInfra.NewTool(
+		"update_pull_request",
+		"Update an existing pull request in a GitHub repository",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "pull_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Pull request number",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "title",
+			Type:        "string",
+			Required:    false,
+			Description: "New pull request title",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "body",
+			Type:        "string",
+			Required:    false,
+			Description: "New pull request body",
+		},
+	)
 	if err := mcpInfra.AddTool(s, updatePullRequestTool, handler.handleToUpdatePullRequest); err != nil {
 		return nil, err
 	}

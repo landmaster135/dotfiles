@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 func TestNewPullRequestHandler(t *testing.T) {
@@ -79,7 +79,7 @@ func TestPullRequestHandlerMethods(t *testing.T) {
 	handler := NewPullRequestHandler("test_token")
 
 	// リクエストの作成（最小限のパラメータ）
-	request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}
+	request := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{}}
 	request.Params.Name = "create_pull_request"
 	request.Params.Arguments = marshalArgs(map[string]interface{}{
 		"owner": "test_user",

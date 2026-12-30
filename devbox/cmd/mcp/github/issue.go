@@ -5,7 +5,6 @@ import (
 
 	"github.com/landmaster135/devbox/internal/github/usecases"
 
-	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
@@ -167,26 +166,202 @@ func setGitHubIssueServer(token string, s *mcpInfraUsecases.Server) (*mcpInfraUs
 	handler := NewIssueHandler(token)
 
 	// ツール1: イシューの作成
-	createIssueTool := official.NewTool("create_issue", "Create a new issue in a GitHub repository", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "title", Type: "string", Required: true, Description: "Issue title"}, official.Property{Name: "body", Type: "string", Required: false, Description: "Issue body"}, official.Property{Name: "labels", Type: "array", Required: false, Description: "Issue labels", Items: map[string]any{"type": "string"}}, official.Property{Name: "assignees", Type: "array", Required: false, Description: "Users to assign to this issue", Items: map[string]any{"type": "string"}})
+	createIssueTool := mcpInfra.NewTool(
+		"create_issue",
+		"Create a new issue in a GitHub repository",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "title",
+			Type:        "string",
+			Required:    true,
+			Description: "Issue title",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "body",
+			Type:        "string",
+			Required:    false,
+			Description: "Issue body",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "labels",
+			Type:        "array",
+			Required:    false,
+			Description: "Issue labels",
+			Items:       map[string]any{"type": "string"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "assignees",
+			Type:        "array",
+			Required:    false,
+			Description: "Users to assign to this issue",
+			Items:       map[string]any{"type": "string"},
+		},
+	)
 	if err := mcpInfra.AddTool(s, createIssueTool, handler.handleToCreateIssue); err != nil {
 		return nil, err
 	}
 
 	// ツール2: イシュー一覧の取得
-	listIssuesTool := official.NewTool("list_issues", "List issues in a GitHub repository or get a specific issue by number", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "state", Type: "string", Required: false, Description: "Issue state: open, closed, or all (default: open)", Enum: []string{"open", "closed", "all"}}, official.Property{Name: "sort", Type: "string", Required: false, Description: "Sort field: created, updated, or comments (default: created)", Enum: []string{"created", "updated", "comments"}}, official.Property{Name: "direction", Type: "string", Required: false, Description: "Sort direction: asc or desc (default: desc)", Enum: []string{"asc", "desc"}}, official.Property{Name: "per_page", Type: "integer", Required: false, Description: "Results per page (default: 30, max: 100)"}, official.Property{Name: "page", Type: "integer", Required: false, Description: "Page number (default: 1)"}, official.Property{Name: "issue_number", Type: "integer", Required: false, Description: "Issue number for getting a specific issue (optional)"})
+	listIssuesTool := mcpInfra.NewTool(
+		"list_issues",
+		"List issues in a GitHub repository or get a specific issue by number",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "state",
+			Type:        "string",
+			Required:    false,
+			Description: "Issue state: open, closed, or all (default: open)",
+			Enum:        []string{"open", "closed", "all"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "sort",
+			Type:        "string",
+			Required:    false,
+			Description: "Sort field: created, updated, or comments (default: created)",
+			Enum:        []string{"created", "updated", "comments"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "direction",
+			Type:        "string",
+			Required:    false,
+			Description: "Sort direction: asc or desc (default: desc)",
+			Enum:        []string{"asc", "desc"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "per_page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Results per page (default: 30, max: 100)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Page number (default: 1)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "issue_number",
+			Type:        "integer",
+			Required:    false,
+			Description: "Issue number for getting a specific issue (optional)",
+		},
+	)
 	if err := mcpInfra.AddTool(s, listIssuesTool, handler.handleToListIssues); err != nil {
 		return nil, err
 	}
 
 	// ツール3: イシューの更新
-	updateIssueTool := official.NewTool("update_issue", "Update an existing issue in a GitHub repository", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "issue_number", Type: "integer", Required: true, Description: "Issue number"}, official.Property{Name: "title", Type: "string", Required: false, Description: "New issue title"}, official.Property{Name: "body", Type: "string", Required: false, Description: "New issue body"}, official.Property{Name: "state", Type: "string", Required: false, Description: "State of the issue: open or closed", Enum: []string{"open", "closed"}}, official.Property{Name: "labels", Type: "array", Required: false, Description: "New labels for the issue", Items: map[string]any{"type": "string"}}, official.Property{Name: "assignees", Type: "array", Required: false, Description: "New assignees for the issue", Items: map[string]any{"type": "string"}})
+	updateIssueTool := mcpInfra.NewTool(
+		"update_issue",
+		"Update an existing issue in a GitHub repository",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "issue_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Issue number",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "title",
+			Type:        "string",
+			Required:    false,
+			Description: "New issue title",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "body",
+			Type:        "string",
+			Required:    false,
+			Description: "New issue body",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "state",
+			Type:        "string",
+			Required:    false,
+			Description: "State of the issue: open or closed",
+			Enum:        []string{"open", "closed"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "labels",
+			Type:        "array",
+			Required:    false,
+			Description: "New labels for the issue",
+			Items:       map[string]any{"type": "string"},
+		},
+		mcpInfraUsecases.Property{
+			Name:        "assignees",
+			Type:        "array",
+			Required:    false,
+			Description: "New assignees for the issue",
+			Items:       map[string]any{"type": "string"},
+		},
+	)
 
 	if err := mcpInfra.AddTool(s, updateIssueTool, handler.handleToUpdateIssue); err != nil {
 		return nil, err
 	}
 
 	// ツール4: イシューコメントの追加
-	addIssueCommentTool := official.NewTool("add_issue_comment", "Add a comment to an existing issue", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "issue_number", Type: "integer", Required: true, Description: "Issue number"}, official.Property{Name: "body", Type: "string", Required: true, Description: "Comment body"})
+	addIssueCommentTool := mcpInfra.NewTool(
+		"add_issue_comment",
+		"Add a comment to an existing issue",
+		mcpInfraUsecases.Property{
+			Name:        "owner",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository owner",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "repo",
+			Type:        "string",
+			Required:    true,
+			Description: "Repository name",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "issue_number",
+			Type:        "integer",
+			Required:    true,
+			Description: "Issue number",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "body",
+			Type:        "string",
+			Required:    true,
+			Description: "Comment body",
+		},
+	)
 
 	if err := mcpInfra.AddTool(s, addIssueCommentTool, handler.handleToAddIssueComment); err != nil {
 		return nil, err
