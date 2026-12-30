@@ -16,6 +16,13 @@ func TestGitHubPullRequestService_HandleToCreatePullRequest_Normal(t *testing.T)
 	// Arrange
 	mockClient := &MockHTTPClient{
 		DoFunc: func(req *http.Request) (*http.Response, error) {
+			var payload map[string]interface{}
+			if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := payload["body"], "## Summary\nTest body\n\n## Empty\nnone."; got != want {
+				t.Errorf("body = %q, want %q", got, want)
+			}
 			responseBody := `{"id": 1, "title": "Test PR", "state": "open"}`
 			return &http.Response{
 				StatusCode: 201,
@@ -27,7 +34,7 @@ func TestGitHubPullRequestService_HandleToCreatePullRequest_Normal(t *testing.T)
 	service := createMockPullRequestService(mockClient, &DefaultJSONMarshaler{})
 
 	// Act
-	result, err := service.HandleToCreatePullRequest("owner", "repo", "Test PR", "feature", "main", "Test body", false)
+	result, err := service.HandleToCreatePullRequest("owner", "repo", "Test PR", "feature", "main", "## Summary\n<!-- guide -->\nTest body\n\n## Empty", false)
 
 	// Assert
 	if err != nil {

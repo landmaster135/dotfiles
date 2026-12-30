@@ -44,7 +44,7 @@ func TestForgejoServer_Operations(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 				t.Error(err)
 			}
-			for k, want := range map[string]string{"title": "title", "head": "topic", "base": "main", "body": "text"} {
+			for k, want := range map[string]string{"title": "title", "head": "topic", "base": "main", "body": "## Summary\ntext\n\n## Empty\nnone."} {
 				if input[k] != want {
 					t.Errorf("%s = %v", k, input[k])
 				}
@@ -87,7 +87,7 @@ func TestForgejoServer_Operations(t *testing.T) {
 		{"list_issues", map[string]any{}, `[]`},
 		{"check_connection", map[string]any{}, `{"connected":true}`},
 		{"list_pull_requests", map[string]any{"repo": "repo"}, `"number":7`},
-		{"create_pull_request", map[string]any{"repo": "repo", "title": "title", "head": "topic", "base": "main", "body": "text"}, `"number":8`},
+		{"create_pull_request", map[string]any{"repo": "repo", "title": "title", "head": "topic", "base": "main", "body": "## Summary\n<!-- guide -->\ntext\n\n## Empty"}, `"number":8`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: tc.name, Arguments: tc.args})
@@ -165,7 +165,7 @@ func TestCurrentBranchTool(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Error(err)
 		}
-		for key, want := range map[string]string{"title": "Fix", "head": "feature/test", "base": "main", "body": "details"} {
+		for key, want := range map[string]string{"title": "Fix", "head": "feature/test", "base": "main", "body": "## Summary\ndetails\n\n## Empty\nnone."} {
 			if body[key] != want {
 				t.Errorf("%s = %v, want %s", key, body[key], want)
 			}
@@ -182,7 +182,7 @@ func TestCurrentBranchTool(t *testing.T) {
 	}
 	ctx := context.Background()
 	session := mcpTest.Connect(t, ctx, server)
-	args := map[string]any{"repo": "project", "title": "Fix", "base": "main", "repo_path": root, "body": "details"}
+	args := map[string]any{"repo": "project", "title": "Fix", "base": "main", "repo_path": root, "body": "## Summary\n<!-- guide -->\ndetails\n\n## Empty"}
 	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "create_pull_request_with_current_branch", Arguments: args})
 	if err != nil || result.IsError {
 		t.Fatalf("result = %#v, err = %v", result, err)

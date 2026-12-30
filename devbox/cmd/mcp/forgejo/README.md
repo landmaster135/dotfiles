@@ -18,6 +18,8 @@ Codex の設定例は `.config/agents/codex/mcp_linux/config.toml` の `[mcp_ser
 | `create_pull_request` | 必須 `repo`、`title`、`head`、`base`、任意 `body` | 設定ユーザーがオーナーのリポジトリに PR を作成します。 |
 | `create_pull_request_with_current_branch` | 必須 `repo`、`title`、`base`、`repo_path`、任意 `body` | ローカル Git リポジトリの現在のブランチを `head` として PR を作成します。`repo_path` は絶対パスです。 |
 
+PR 作成時は本文の HTML コメントを除去し、各 `#` 形式の Markdown 見出しの直下が空の場合は `none.` を補います。子見出しの内容は親見出し直下の内容には含めません。コードブロックとインラインコード内のコメント表記は保持します。空の本文はそのままです。
+
 `check_connection` はバージョン API を呼び出します。通信エラーや不正な応答は `{"connected":false}` になります。ホスト名、ユーザー名、トークン、エラー詳細は返しません。この結果では接続先やアカウントの一致、トークンの有効性や権限は確認できません。
 
 Issue 一覧は Forgejo CLI の `issue list` と同じ処理を利用します。各リポジトリの Issue はページ送りで取得しますが、リポジトリ一覧は Forgejo SDK の既定の 1 ページのみです。
