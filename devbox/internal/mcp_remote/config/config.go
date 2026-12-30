@@ -19,17 +19,17 @@ const (
 
 // Config はmcp-remote CLIの設定を保持する構造体
 type Config struct {
-	ServerURL                   string                       // リモートサーバーのURL（必須）
-	CallbackPort                int                          // OAuthコールバック用ポート
-	Headers                     map[string]string            // カスタムHTTPヘッダー
-	TransportStrategy           TransportStrategy            // トランスポート戦略
-	Host                        string                       // コールバックホスト
-	Debug                       bool                         // デバッグモード
-	AllowHTTP                   bool                         // HTTP接続を許可
-	StaticOAuthClientMetadata   map[string]interface{}       // 静的OAuthクライアントメタデータ
-	StaticOAuthClientInfo       map[string]interface{}       // 静的OAuthクライアント情報
-	AuthorizeResource           string                       // 認可リソース
-	Help                        bool                         // ヘルプ表示フラグ
+	ServerURL                 string                 // リモートサーバーのURL（必須）
+	CallbackPort              int                    // OAuthコールバック用ポート
+	Headers                   map[string]string      // カスタムHTTPヘッダー
+	TransportStrategy         TransportStrategy      // トランスポート戦略
+	Host                      string                 // コールバックホスト
+	Debug                     bool                   // デバッグモード
+	AllowHTTP                 bool                   // HTTP接続を許可
+	StaticOAuthClientMetadata map[string]interface{} // 静的OAuthクライアントメタデータ
+	StaticOAuthClientInfo     map[string]interface{} // 静的OAuthクライアント情報
+	AuthorizeResource         string                 // 認可リソース
+	Help                      bool                   // ヘルプ表示フラグ
 }
 
 // NewConfig は新しいConfigを作成する
@@ -184,45 +184,22 @@ func isValidTransportStrategy(strategy TransportStrategy) bool {
 func PrintUsage() {
 	fmt.Fprintf(os.Stderr, `MCP Remote Proxy CLI
 
-リモートMCPサーバーに接続するためのプロキシツール
+リモート MCP サーバーのツールを標準入出力に中継します。
 
 使用方法:
-  基本的な使用:
-    %s https://example.com/mcp/sse
-    %s -s https://example.com/mcp/sse -p 3334
+  %s -transport http-first https://example.com/mcp
+  %s -header "Authorization:Bearer token" https://example.com/mcp
 
-  カスタムヘッダー付き:
-    %s https://example.com/mcp/sse -H "Authorization:Bearer token123"
-
-  トランスポート戦略指定:
-    %s https://example.com/mcp/sse -t sse-only
-    %s https://example.com/mcp/sse -t http-first
-
-  デバッグモード:
-    %s https://example.com/mcp/sse -d
+オプションは位置引数の URL より前に指定してください。
 
 オプション:
   -server-url, -s      リモートMCPサーバーのURL（必須）
-  -callback-port, -p   OAuthコールバック用ポート（0で自動選択）
   -header, -H          カスタムHTTPヘッダー（Key:Value形式）
   -transport, -t       トランスポート戦略 (sse-only, http-only, sse-first, http-first)
-  -host                コールバックホスト（デフォルト: localhost）
   -debug, -d           デバッグモードを有効にする
   -allow-http          HTTP接続を許可する（信頼できるプライベートネットワークでのみ使用）
-  -static-oauth-client-metadata  静的OAuthクライアントメタデータ
-  -static-oauth-client-info      静的OAuthクライアント情報
-  -resource            認可リソース
   -help, -h            このヘルプを表示
 
-例:
-  # 基本的な接続
-  %s https://remote.mcp.server/sse
-
-  # カスタムポートとヘッダー
-  %s https://remote.mcp.server/sse -p 9696 -H "Authorization:Bearer \${TOKEN}"
-
-  # デバッグモードでSSE専用
-  %s https://remote.mcp.server/sse -d -t sse-only
-
-`, os.Args[0], os.Args[0], os.Args[0], os.Args[0], os.Args[0], os.Args[0], os.Args[0], os.Args[0], os.Args[0])
+OAuth の対話認証は未対応です。必要な認証情報はヘッダーで指定してください。
+`, os.Args[0], os.Args[0])
 }

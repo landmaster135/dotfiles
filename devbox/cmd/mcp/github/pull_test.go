@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestNewPullRequestHandler(t *testing.T) {
@@ -55,10 +55,13 @@ func TestSetGitHubPullRequestServer(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// 実際のMCPサーバーを作成
-			s := mcpInfra.NewMCPServer("test-server", "1.0.0")
+			s := mcpInfra.NewServer("test-server", "1.0.0")
 
 			// テスト対象の関数を実行
-			result := setGitHubPullRequestServer(tc.token, s)
+			result, err := setGitHubPullRequestServer(tc.token, s)
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			// 関数が正常に実行され、サーバーが返されることを確認
 			if result == nil {
@@ -76,15 +79,15 @@ func TestPullRequestHandlerMethods(t *testing.T) {
 	handler := NewPullRequestHandler("test_token")
 
 	// リクエストの作成（最小限のパラメータ）
-	request := mcpInfraUsecases.CallToolRequest{}
+	request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}
 	request.Params.Name = "create_pull_request"
-	request.Params.Arguments = map[string]interface{}{
+	request.Params.Arguments = marshalArgs(map[string]interface{}{
 		"owner": "test_user",
 		"repo":  "test_repo",
 		"title": "テストプルリクエスト",
 		"head":  "feature-branch",
 		"base":  "main",
-	}
+	})
 
 	ctx := context.Background()
 
@@ -101,11 +104,11 @@ func TestPullRequestHandlerMethods(t *testing.T) {
 
 	// 他のメソッドも同様にテスト
 	request.Params.Name = "create_pull_request_review"
-	request.Params.Arguments = map[string]interface{}{
+	request.Params.Arguments = marshalArgs(map[string]interface{}{
 		"owner":       "test_user",
 		"repo":        "test_repo",
 		"pull_number": float64(1),
-	}
+	})
 	_, err = handler.handleToCreatePullRequestReview(ctx, request)
 	if err == nil {
 		t.Log("HandleToCreatePullRequestReview: 予期しない成功")
@@ -114,11 +117,11 @@ func TestPullRequestHandlerMethods(t *testing.T) {
 	}
 
 	request.Params.Name = "merge_pull_request"
-	request.Params.Arguments = map[string]interface{}{
+	request.Params.Arguments = marshalArgs(map[string]interface{}{
 		"owner":       "test_user",
 		"repo":        "test_repo",
 		"pull_number": float64(1),
-	}
+	})
 	_, err = handler.handleToMergePullRequest(ctx, request)
 	if err == nil {
 		t.Log("HandleToMergePullRequest: 予期しない成功")

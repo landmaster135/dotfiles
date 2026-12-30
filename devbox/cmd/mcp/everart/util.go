@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"os/exec"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // ヘルパー関数: 文字列パラメータを取得
@@ -32,12 +32,12 @@ func getNumberParam(args map[string]interface{}, key string, defaultVal int) int
 }
 
 // ヘルパー関数: 結果をJSON形式で返却
-func returnJSONResult(result interface{}) (*mcpInfraUsecases.CallToolResult, error) {
+func returnJSONResult(result interface{}) (*mcp.CallToolResult, error) {
 	jsonResult, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return nil, err
 	}
-	return mcpInfra.NewToolResultText(string(jsonResult)), nil
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(jsonResult)}}}, nil
 }
 
 const (

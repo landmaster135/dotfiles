@@ -2,10 +2,11 @@ package git_commit_history_retriever
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // #==============================================================#
@@ -13,16 +14,9 @@ import (
 // #==============================================================#
 
 // createMockCallToolRequest は実際のCallToolRequestを作成する
-func createMockCallToolRequest(arguments map[string]interface{}) mcpInfraUsecases.CallToolRequest {
-	return mcpInfraUsecases.CallToolRequest{
-		Request: mcpInfraUsecases.Request{
-			Method: "tools/call",
-		},
-		Params: mcpInfraUsecases.CallToolParams{
-			Name:      "test_tool",
-			Arguments: arguments,
-		},
-	}
+func createMockCallToolRequest(arguments map[string]interface{}) *mcp.CallToolRequest {
+	raw, _ := json.Marshal(arguments)
+	return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "test_tool", Arguments: raw}}
 }
 
 // #==============================================================#
@@ -111,7 +105,7 @@ func TestCreateConfigFromRequest_MissingGitDir(t *testing.T) {
 		t.Error("Expected error for missing git_dir, got nil")
 	}
 
-	if !strings.Contains(err.Error(), "required argument \"git_dir\" not found") {
+	if !strings.Contains(err.Error(), "git_dir is required") {
 		t.Errorf("Expected error message about missing git_dir, got %v", err)
 	}
 }
@@ -144,14 +138,7 @@ func TestHandleGetCommitHistory_Normal(t *testing.T) {
 	// ここでは関数が呼び出し可能であることを確認する。
 
 	// Arrange
-	mockRequest := mcpInfraUsecases.CallToolRequest{
-		Params: mcpInfraUsecases.CallToolParams{
-			Name: "get_git_commit_history",
-			Arguments: map[string]interface{}{
-				"git_dir": "/tmp/nonexistent", // 存在しないパスでエラーを期待
-			},
-		},
-	}
+	mockRequest := createMockCallToolRequest(map[string]interface{}{"git_dir": "/tmp/nonexistent"})
 
 	// Act
 	ctx := context.Background()
@@ -171,14 +158,7 @@ func TestHandleGetCommitHistoryWithDetails_Normal(t *testing.T) {
 	// ここでは関数が呼び出し可能であることを確認する。
 
 	// Arrange
-	mockRequest := mcpInfraUsecases.CallToolRequest{
-		Params: mcpInfraUsecases.CallToolParams{
-			Name: "get_git_commit_history_with_details",
-			Arguments: map[string]interface{}{
-				"git_dir": "/tmp/nonexistent", // 存在しないパスでエラーを期待
-			},
-		},
-	}
+	mockRequest := createMockCallToolRequest(map[string]interface{}{"git_dir": "/tmp/nonexistent"})
 
 	// Act
 	ctx := context.Background()
@@ -194,12 +174,7 @@ func TestHandleGetCommitHistoryWithDetails_Normal(t *testing.T) {
 // TestAddPromptIntoServer_Normal はaddPromptIntoServerの正常系テスト
 func TestAddPromptIntoServer_Normal(t *testing.T) {
 	// Arrange
-	s := mcpInfra.NewMCPServer(
-		"Test Git Commit History Retriever",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-	)
+	s := mcpInfra.NewServer("Test Git Commit History Retriever", "1.0.0")
 
 	// Act
 	result := addPromptIntoServer(s)
@@ -216,12 +191,7 @@ func TestAddPromptIntoServer_Normal(t *testing.T) {
 // TestAddPromptIntoServer_PromptHandler はプロンプトハンドラーの動作テスト
 func TestAddPromptIntoServer_PromptHandler(t *testing.T) {
 	// Arrange
-	s := mcpInfra.NewMCPServer(
-		"Test Git Commit History Retriever",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-	)
+	s := mcpInfra.NewServer("Test Git Commit History Retriever", "1.0.0")
 
 	// プロンプトを追加
 	s = addPromptIntoServer(s)

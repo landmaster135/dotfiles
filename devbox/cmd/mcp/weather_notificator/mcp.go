@@ -2,157 +2,76 @@ package weather_notificator
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 
-	config "github.com/landmaster135/devbox/internal/weather_notificator/config"
-	usecases "github.com/landmaster135/devbox/internal/weather_notificator/usecases"
-
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
+	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/landmaster135/devbox/internal/weather_notificator/config"
+	"github.com/landmaster135/devbox/internal/weather_notificator/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+var mcpInfra = mcpinfra.NewService(nil).Official()
 
-// #==============================================================#
-// ##          Environment Provider Interface                   ##
-// #==============================================================#
-
-// EnvironmentProvider は環境変数を取得するためのインターフェース
-type EnvironmentProvider interface {
-	GetEnv(key string) string
-}
-
-// StandardEnvironmentProvider は標準の環境変数プロバイダー
+type EnvironmentProvider interface{ GetEnv(string) string }
 type StandardEnvironmentProvider struct{}
 
-// GetEnv は環境変数を取得する
-func (p *StandardEnvironmentProvider) GetEnv(key string) string {
-	return os.Getenv(key)
-}
+func (*StandardEnvironmentProvider) GetEnv(key string) string { return os.Getenv(key) }
 
-// #==============================================================#
-// ##          Helper Functions                                 ##
-// #==============================================================#
-
-// createConfigFromEnv は環境変数とパラメータから設定を作成する
-func createConfigFromEnv(envProvider EnvironmentProvider, city string, maxDays int) (*config.Config, error) {
-	apiKey := envProvider.GetEnv("OPENWEATHER_API_KEY")
+func createConfigFromEnv(env EnvironmentProvider, city string, maxDays int) (*config.Config, error) {
+	apiKey := env.GetEnv("OPENWEATHER_API_KEY")
 	if apiKey == "" {
 		return nil, fmt.Errorf("環境変数OPENWEATHER_API_KEYが設定されていません")
 	}
-
-	webhookURL := envProvider.GetEnv("DISCORD_WEBHOOK_URL")
-	if webhookURL == "" {
+	webhook := env.GetEnv("DISCORD_WEBHOOK_URL")
+	if webhook == "" {
 		return nil, fmt.Errorf("環境変数DISCORD_WEBHOOK_URLが設定されていません")
 	}
-
-	return config.NewConfig(apiKey, city, maxDays, webhookURL)
+	return config.NewConfig(apiKey, city, maxDays, webhook)
 }
 
-// #==============================================================#
-// ##          Handlers                                          ##
-// #==============================================================#
-
-// handleSendWeatherNotification は天気通知を送信するハンドラー
-func handleSendWeatherNotification(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	// パラメータを取得
-	city, err := request.RequireString("city")
-	if err != nil {
+func handleSendWeatherNotification(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		City    string `json:"city"`
+		MaxDays int    `json:"max_days"`
+	}
+	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
 		return nil, err
 	}
-
-	maxDaysInt, err := request.RequireInt("max_days")
+	cfg, err := createConfigFromEnv(&StandardEnvironmentProvider{}, args.City, args.MaxDays)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("設定の作成に失敗しました: %w", err)
 	}
-
-	// 環境変数プロバイダーを作成
-	envProvider := &StandardEnvironmentProvider{}
-
-	// 設定を作成
-	cfg, err := createConfigFromEnv(envProvider, city, maxDaysInt)
-	if err != nil {
-		return nil, fmt.Errorf("設定の作成に失敗しました: %v", err)
+	if err := usecases.NewWeatherNotificatorService().HandleWeatherNotification(cfg.APIKey, cfg.City, cfg.MaxDays, cfg.WebhookURL); err != nil {
+		return nil, fmt.Errorf("天気通知の送信に失敗しました: %w", err)
 	}
-
-	// WeatherNotificatorServiceを初期化
-	service := usecases.NewWeatherNotificatorService()
-
-	// 天気通知を実行
-	err = service.HandleWeatherNotification(cfg.APIKey, cfg.City, cfg.MaxDays, cfg.WebhookURL)
-	if err != nil {
-		return nil, fmt.Errorf("天気通知の送信に失敗しました: %v", err)
-	}
-
-	// 成功メッセージを作成
 	result := fmt.Sprintf("✅ %sの%d日間天気予報をDiscordに送信しました", cfg.City, cfg.MaxDays)
-
-	return mcpInfra.NewToolResultText(result), nil
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
 }
 
-// #==============================================================#
-// ##          Servers                                           ##
-// #==============================================================#
-
-// setWeatherNotificatorServer は天気通知ツールを提供するMCPサーバを設定します
-func setWeatherNotificatorServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	tool := mcpInfra.NewTool(
-		"send_weather_notification",
-		mcpInfra.WithDescription("Send weather forecast notification to Discord for specified city"),
-		mcpInfra.WithString(
-			"city",
-			mcpInfra.Required(),
-			mcpInfra.Description("City name (e.g., Tokyo, Osaka, New York)"),
-		),
-		mcpInfra.WithNumber(
-			"max_days",
-			mcpInfra.Required(),
-			mcpInfra.Description("Maximum number of days for forecast (1-5 days)"),
-		),
-	)
-	mcpInfra.AddTool(s, tool, handleSendWeatherNotification)
-
-	return s
-}
-
-// addPromptIntoServer はプロンプトをサーバーに追加します
-func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	prompt := mcpInfra.NewPrompt(
-		"weather_notification_prompt",
-		mcpInfra.WithPromptDescription("This is a weather notification prompt"),
-	)
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
-		return &mcpInfraUsecases.GetPromptResult{
-			Description: "System prompt for weather notification.",
-			Messages: []mcpInfraUsecases.PromptMessage{
-				{
-					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: mcpInfra.NewTextContent("You can use this tool to send weather forecast notifications to Discord. The tool requires OPENWEATHER_API_KEY and DISCORD_WEBHOOK_URL environment variables to be set."),
-				},
-			},
-		}, nil
+func createWeatherNotificatorServer() (*mcp.Server, error) {
+	s := mcpInfra.NewServer("Weather Notificator", "1.0.0")
+	tool := official.NewTool("send_weather_notification", "Send weather forecast notification to Discord for specified city",
+		official.Property{Name: "city", Type: "string", Required: true, Description: "City name (e.g., Tokyo, Osaka, New York)"},
+		official.Property{Name: "max_days", Type: "integer", Required: true, Description: "Maximum number of days for forecast (1-5 days)"})
+	if err := mcpInfra.AddTool(s, tool, handleSendWeatherNotification); err != nil {
+		return nil, err
+	}
+	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "weather_notification_prompt", Description: "This is a weather notification prompt"}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{Description: "System prompt for weather notification.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You can use this tool to send weather forecast notifications to Discord. The tool requires OPENWEATHER_API_KEY and DISCORD_WEBHOOK_URL environment variables to be set."}}}}, nil
 	})
-	return s
+	return s, nil
 }
 
-// createWeatherNotificatorServer は天気通知MCPサーバーを作成します
-func createWeatherNotificatorServer() *mcpInfraUsecases.MCPServer {
-	s := mcpInfra.NewMCPServer(
-		"Weather Notificator",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-		mcpInfra.WithLogging(),
-	)
-	s = setWeatherNotificatorServer(s)
-	s = addPromptIntoServer(s)
-	return s
-}
-
-// BuildWeatherNotificatorServer は天気通知MCPサーバーを構築して実行します
 func BuildWeatherNotificatorServer() {
-	s := createWeatherNotificatorServer()
-	if err := mcpInfra.ServeStdio(s); err != nil {
-		fmt.Printf("Server error: %v\n", err)
+	s, err := createWeatherNotificatorServer()
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
+		os.Exit(1)
 	}
 }

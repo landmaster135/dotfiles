@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // TestSetGitHubRepositoryServer はSetGitHubRepositoryServer関数をテストする
@@ -27,10 +27,13 @@ func TestSetGitHubRepositoryServer(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// 実際のMCPサーバーを作成
-			s := mcpInfra.NewMCPServer("test-server", "1.0.0")
+			s := mcpInfra.NewServer("test-server", "1.0.0")
 
 			// テスト対象の関数を実行
-			result := setGitHubRepositoryServer(tc.token, s)
+			result, err := setGitHubRepositoryServer(tc.token, s)
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			// 関数が正常に実行され、サーバーが返されることを確認
 			if result == nil {
@@ -85,10 +88,10 @@ func TestHandleToGetUserRepositories(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := mcpInfraUsecases.CallToolRequest{}
+			request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "get_user_repositories"
-			request.Params.Arguments = tc.arguments
+			request.Params.Arguments = marshalArgs(tc.arguments)
 
 			// テスト対象の関数を実行
 			ctx := context.Background()
@@ -157,10 +160,10 @@ func TestHandleToGetFileContents(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := mcpInfraUsecases.CallToolRequest{}
+			request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "get_file_contents"
-			request.Params.Arguments = tc.arguments
+			request.Params.Arguments = marshalArgs(tc.arguments)
 
 			// テスト対象の関数を実行
 			ctx := context.Background()
@@ -228,10 +231,10 @@ func TestHandleToListCommits(t *testing.T) {
 			client := NewGitHubClient("test_token")
 
 			// リクエストの作成
-			request := mcpInfraUsecases.CallToolRequest{}
+			request := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}
 			// Paramsフィールドに直接アクセス
 			request.Params.Name = "list_commits"
-			request.Params.Arguments = tc.arguments
+			request.Params.Arguments = marshalArgs(tc.arguments)
 
 			// テスト対象の関数を実行
 			ctx := context.Background()

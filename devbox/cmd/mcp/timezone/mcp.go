@@ -2,142 +2,108 @@ package timezone
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
 
-	usecases "github.com/landmaster135/devbox/internal/timezone/usecases"
-
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
+	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/landmaster135/devbox/internal/timezone/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+var mcpInfra = mcpinfra.NewService(nil).Official()
 
-// #==============================================================#
-// ##          Handlers                                          ##
-// #==============================================================#
-func handleGetCurrentTimezone(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	timezone, err := request.RequireString("timezone")
-	if err != nil {
-		return nil, err
+func requiredString(request *mcp.CallToolRequest, key string) (string, error) {
+	var args map[string]json.RawMessage
+	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
+		return "", err
 	}
-
-	service := usecases.NewTimezoneService()
-	result, err := service.HandleGetCurrentTime(timezone)
-	if err != nil {
-		return nil, err
+	var value string
+	if raw, ok := args[key]; !ok {
+		return "", fmt.Errorf("required argument %q not found", key)
+	} else if err := json.Unmarshal(raw, &value); err != nil {
+		return "", err
 	}
-
-	return mcpInfra.NewToolResultText(result), nil
+	return value, nil
+}
+func textResult(value string) *mcp.CallToolResult {
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: value}}}
 }
 
-func handleConvertTimezone(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	datetime, err := request.RequireString("datetime")
+func handleGetCurrentTimezone(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	tz, err := requiredString(request, "timezone")
 	if err != nil {
 		return nil, err
 	}
-	fromTimezone, err := request.RequireString("from_timezone")
+	result, err := usecases.NewTimezoneService().HandleGetCurrentTime(tz)
 	if err != nil {
 		return nil, err
 	}
-	toTimezone, err := request.RequireString("to_timezone")
+	return textResult(result), nil
+}
+func handleConvertTimezone(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	datetime, err := requiredString(request, "datetime")
 	if err != nil {
 		return nil, err
 	}
-
-	service := usecases.NewTimezoneService()
-	result, err := service.HandleConvertTime(datetime, fromTimezone, toTimezone)
+	from, err := requiredString(request, "from_timezone")
 	if err != nil {
 		return nil, err
 	}
-
-	return mcpInfra.NewToolResultText(result), nil
+	to, err := requiredString(request, "to_timezone")
+	if err != nil {
+		return nil, err
+	}
+	result, err := usecases.NewTimezoneService().HandleConvertTime(datetime, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return textResult(result), nil
+}
+func handleListAvailableTimezones(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	result, err := usecases.NewTimezoneService().HandleListAvailableTimezones()
+	if err != nil {
+		return nil, err
+	}
+	return textResult(result), nil
 }
 
-func handleListAvailableTimezones(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	service := usecases.NewTimezoneService()
-	result, err := service.HandleListAvailableTimezones()
-	if err != nil {
+func setTimezoneToolsServer(s *mcp.Server) (*mcp.Server, error) {
+	tools := []struct {
+		tool    *mcp.Tool
+		handler mcp.ToolHandler
+	}{
+		{official.NewTool("get-current-timezone", "Get the current time in the specified timezone", official.Property{Name: "timezone", Type: "string", Required: true, Description: "The timezone to get the current time for"}), handleGetCurrentTimezone},
+		{official.NewTool("convert-timezone", "Convert time between timezones", official.Property{Name: "datetime", Type: "string", Required: true, Description: "The date and time to convert (e.g. 2025-03-31 12:00:00)"}, official.Property{Name: "from_timezone", Type: "string", Required: true, Description: "The source timezone"}, official.Property{Name: "to_timezone", Type: "string", Required: true, Description: "The target timezone"}), handleConvertTimezone},
+		{official.NewTool("list-available-timezones", "List all available timezones"), handleListAvailableTimezones},
+	}
+	for _, entry := range tools {
+		if err := mcpInfra.AddTool(s, entry.tool, entry.handler); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
+func createTimezoneServer() (*mcp.Server, error) {
+	s := mcpInfra.NewServer("Timezone Service", "1.0.0")
+	if _, err := setTimezoneToolsServer(s); err != nil {
 		return nil, err
 	}
-
-	return mcpInfra.NewToolResultText(result), nil
-}
-
-// #==============================================================#
-// ##          Servers                                           ##
-// #==============================================================#
-func setTimezoneToolsServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	// 現在時刻を取得するツール
-	getCurrentTool := mcpInfra.NewTool("get-current-timezone",
-		mcpInfra.WithDescription("Get the current time in the specified timezone"),
-		mcpInfra.WithString("timezone",
-			mcpInfra.Required(),
-			mcpInfra.Description("The timezone to get the current time for"),
-		),
-	)
-	mcpInfra.AddTool(s, getCurrentTool, handleGetCurrentTimezone)
-
-	// 時刻変換ツール
-	convertTool := mcpInfra.NewTool("convert-timezone",
-		mcpInfra.WithDescription("Convert time between timezones"),
-		mcpInfra.WithString("datetime",
-			mcpInfra.Required(),
-			mcpInfra.Description("The date and time to convert (e.g. 2025-03-31 12:00:00)"),
-		),
-		mcpInfra.WithString("from_timezone",
-			mcpInfra.Required(),
-			mcpInfra.Description("The source timezone"),
-		),
-		mcpInfra.WithString("to_timezone",
-			mcpInfra.Required(),
-			mcpInfra.Description("The target timezone"),
-		),
-	)
-	mcpInfra.AddTool(s, convertTool, handleConvertTimezone)
-
-	// 利用可能なタイムゾーンを取得するツール
-	listTool := mcpInfra.NewTool("list-available-timezones",
-		mcpInfra.WithDescription("List all available timezones"),
-	)
-	mcpInfra.AddTool(s, listTool, handleListAvailableTimezones)
-
-	return s
-}
-
-func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	prompt := mcpInfra.NewPrompt("system_prompt_01",
-		mcpInfra.WithPromptDescription("This is a prompt for the timezone client."),
-	)
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
-		return &mcpInfraUsecases.GetPromptResult{
-			Description: "System prompt for the timezone client.",
-			Messages: []mcpInfraUsecases.PromptMessage{
-				{
-					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: mcpInfra.NewTextContent("You use this great client for timezone well."),
-				},
-			},
-		}, nil
+	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the timezone client."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{Description: "System prompt for the timezone client.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great client for timezone well."}}}}, nil
 	})
-	return s
+	return s, nil
 }
 
-func createTimezoneServer() *mcpInfraUsecases.MCPServer {
-	s := mcpInfra.NewMCPServer(
-		"Timezone Service",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-		mcpInfra.WithLogging(),
-	)
-	s = setTimezoneToolsServer(s)
-	s = addPromptIntoServer(s)
-	return s
-}
-
-// BuildTimezoneServer はタイムゾーンMCPサーバーを構築する関数です
 func BuildTimezoneServer() {
-	s := createTimezoneServer()
-	if err := mcpInfra.ServeStdio(s); err != nil {
-		fmt.Printf("サーバーエラー: %v\n", err)
+	s, err := createTimezoneServer()
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "サーバーエラー: %v\n", err)
+		os.Exit(1)
 	}
 }

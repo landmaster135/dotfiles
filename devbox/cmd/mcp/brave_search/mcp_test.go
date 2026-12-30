@@ -1,19 +1,53 @@
 package brave_search
 
 import (
+	"context"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 
 	usecases "github.com/landmaster135/devbox/internal/brave_search/usecases"
 )
+
+func TestBraveSearchServer_Protocol(t *testing.T) {
+	ctx := context.Background()
+	s, err := createBraveSearchServer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := s.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	tools, err := cs.ListTools(ctx, nil)
+	if err != nil || len(tools.Tools) != 2 {
+		t.Fatalf("tools: %#v, %v", tools, err)
+	}
+	result, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "brave_web_search", Arguments: map[string]any{}})
+	if err == nil && (result == nil || !result.IsError) {
+		t.Fatalf("missing query: %#v", result)
+	}
+	prompts, err := cs.ListPrompts(ctx, nil)
+	if err != nil || len(prompts.Prompts) != 1 {
+		t.Fatalf("prompts: %#v, %v", prompts, err)
+	}
+}
 
 // #==============================================================#
 // ##          Server Configuration Tests                        ##
 // #==============================================================#
 func TestCreateBraveSearchServer_Normal(t *testing.T) {
 	// 関数を呼び出し
-	server := createBraveSearchServer()
+	server, err := createBraveSearchServer()
+	assert.NoError(t, err)
 
 	// 結果の検証
 	assert.NotNil(t, server)
@@ -161,7 +195,7 @@ func TestHandlerLogic_LocalSearch_ParameterValidation(t *testing.T) {
 		{
 			name:     "Large count",
 			query:    "test local query",
-			count:    25, // API制限を超える
+			count:    25,    // API制限を超える
 			hasError: false, // 内部で20に制限される
 		},
 	}
@@ -243,7 +277,8 @@ func TestBuildBraveSearchServer_APIKeyCheck(t *testing.T) {
 	t.Run("API key check logic", func(t *testing.T) {
 		// 実際のテストでは環境変数の設定状態を確認
 		// ここでは単純にサーバー作成関数が動作することを確認
-		server := createBraveSearchServer()
+		server, err := createBraveSearchServer()
+		assert.NoError(t, err)
 		assert.NotNil(t, server)
 	})
 }

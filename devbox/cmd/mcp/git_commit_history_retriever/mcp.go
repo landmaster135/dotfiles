@@ -2,139 +2,100 @@ package git_commit_history_retriever
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
 
 	"github.com/landmaster135/devbox/internal/git_commit_history_retriever/config"
 	"github.com/landmaster135/devbox/internal/git_commit_history_retriever/usecases"
-
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
+	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+var mcpInfra = mcpinfra.NewService(nil).Official()
 
-func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	prompt := mcpInfra.NewPrompt("git_commit_history_prompt",
-		mcpInfra.WithPromptDescription("This is a prompt for the Git commit history retriever."),
-	)
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
-		return &mcpInfraUsecases.GetPromptResult{
-			Description: "System prompt for the Git commit history retriever.",
-			Messages: []mcpInfraUsecases.PromptMessage{
-				{
-					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: mcpInfra.NewTextContent("You use this great Git commit history retriever well."),
-				},
-			},
-		}, nil
+func addPromptIntoServer(s *mcp.Server) *mcp.Server {
+	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "git_commit_history_prompt", Description: "This is a prompt for the Git commit history retriever."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{Description: "System prompt for the Git commit history retriever.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great Git commit history retriever well."}}}}, nil
 	})
 	return s
 }
 
-func handleGetCommitHistory(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+func createConfigFromRequest(request *mcp.CallToolRequest) (*config.Config, error) {
+	var args struct {
+		GitDir  *string `json:"git_dir"`
+		Keyword string  `json:"keyword"`
+		Since   string  `json:"since"`
+		Until   string  `json:"until"`
+	}
+	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+	if args.GitDir == nil {
+		return nil, fmt.Errorf("git_dir is required")
+	}
+	cfg, err := config.NewConfig(*args.GitDir, args.Keyword, args.Since, args.Until)
+	if err != nil {
+		return nil, fmt.Errorf("MCPリクエストからConfigを作成するのに失敗しました: %w", err)
+	}
+	return cfg, nil
+}
+
+func handleGetCommitHistory(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	cfg, err := createConfigFromRequest(request)
 	if err != nil {
 		return nil, err
 	}
-
-	// GitCommitHistoryServiceを作成
-	service := usecases.NewGitCommitHistoryService(cfg.GitDir, cfg)
-
-	// コミット履歴を取得
-	history, err := service.GetCommitHistory()
+	history, err := usecases.NewGitCommitHistoryService(cfg.GitDir, cfg).GetCommitHistory()
 	if err != nil {
-		return nil, fmt.Errorf("gitコミット履歴の取得に失敗しました: %v", err)
+		return nil, fmt.Errorf("gitコミット履歴の取得に失敗しました: %w", err)
 	}
-
-	return mcpInfra.NewToolResultText(history), nil
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: history}}}, nil
 }
 
-func handleGetCommitHistoryWithDetails(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+func handleGetCommitHistoryWithDetails(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	cfg, err := createConfigFromRequest(request)
 	if err != nil {
 		return nil, err
 	}
-
-	// GitCommitHistoryServiceを作成
-	service := usecases.NewGitCommitHistoryService(cfg.GitDir, cfg)
-
-	// コミット履歴と詳細を取得
-	historyWithDetails, err := service.GetCommitHistoryWithDetails()
+	history, err := usecases.NewGitCommitHistoryService(cfg.GitDir, cfg).GetCommitHistoryWithDetails()
 	if err != nil {
-		return nil, fmt.Errorf("gitコミット履歴と詳細の取得に失敗しました: %v", err)
+		return nil, fmt.Errorf("gitコミット履歴と詳細の取得に失敗しました: %w", err)
 	}
-
-	return mcpInfra.NewToolResultText(historyWithDetails), nil
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: history}}}, nil
 }
 
-// createConfigFromRequest はMCPリクエストからConfigを作成する
-func createConfigFromRequest(request mcpInfraUsecases.CallToolRequest) (*config.Config, error) {
-	gitDir, err := request.RequireString("git_dir")
-	if err != nil {
-		return nil, err
+func createServer() (*mcp.Server, error) {
+	s := mcpInfra.NewServer("Git Commit History Retriever", "1.0.0")
+	properties := []official.Property{
+		{Name: "git_dir", Type: "string", Required: true, Description: "Absolute path to the target Git directory"},
+		{Name: "keyword", Type: "string", Description: "Search keyword (optional)"},
+		{Name: "since", Type: "string", Description: "Start date (optional, YYYY-MM-DD format)"},
+		{Name: "until", Type: "string", Description: "End date (optional, YYYY-MM-DD format)"},
 	}
-
-	keyword := request.GetString("keyword", "")
-	since := request.GetString("since", "")
-	until := request.GetString("until", "")
-
-	c, err := config.NewConfig(gitDir, keyword, since, until)
-	if err != nil {
-		return nil, fmt.Errorf("MCPリクエストからConfigを作成するのに失敗しました: %v", err)
+	tools := []struct {
+		tool    *mcp.Tool
+		handler mcp.ToolHandler
+	}{
+		{official.NewTool("get_git_commit_history", "Get Git commit history from the specified directory", properties...), handleGetCommitHistory},
+		{official.NewTool("get_git_commit_history_with_details", "Get Git commit history with detailed information from the specified directory", properties...), handleGetCommitHistoryWithDetails},
 	}
-	return c, nil
+	for _, entry := range tools {
+		if err := mcpInfra.AddTool(s, entry.tool, entry.handler); err != nil {
+			return nil, err
+		}
+	}
+	return addPromptIntoServer(s), nil
 }
 
 func BuildMcpServer() {
-	s := mcpInfra.NewMCPServer(
-		"Git Commit History Retriever",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-		mcpInfra.WithLogging(),
-	)
-
-	// get_git_commit_history ツール
-	historyTool := mcpInfra.NewTool("get_git_commit_history",
-		mcpInfra.WithDescription("Get Git commit history from the specified directory"),
-		mcpInfra.WithString("git_dir",
-			mcpInfra.Required(),
-			mcpInfra.Description("Absolute path to the target Git directory"),
-		),
-		mcpInfra.WithString("keyword",
-			mcpInfra.Description("Search keyword (optional)"),
-		),
-		mcpInfra.WithString("since",
-			mcpInfra.Description("Start date (optional, YYYY-MM-DD format)"),
-		),
-		mcpInfra.WithString("until",
-			mcpInfra.Description("End date (optional, YYYY-MM-DD format)"),
-		),
-	)
-	mcpInfra.AddTool(s, historyTool, handleGetCommitHistory)
-
-	// get_git_commit_history_with_details ツール
-	detailsTool := mcpInfra.NewTool("get_git_commit_history_with_details",
-		mcpInfra.WithDescription("Get Git commit history with detailed information from the specified directory"),
-		mcpInfra.WithString("git_dir",
-			mcpInfra.Required(),
-			mcpInfra.Description("Absolute path to the target Git directory"),
-		),
-		mcpInfra.WithString("keyword",
-			mcpInfra.Description("Search keyword (optional)"),
-		),
-		mcpInfra.WithString("since",
-			mcpInfra.Description("Start date (optional, YYYY-MM-DD format)"),
-		),
-		mcpInfra.WithString("until",
-			mcpInfra.Description("End date (optional, YYYY-MM-DD format)"),
-		),
-	)
-	mcpInfra.AddTool(s, detailsTool, handleGetCommitHistoryWithDetails)
-
-	// プロンプト
-	s = addPromptIntoServer(s)
-
-	if err := mcpInfra.ServeStdio(s); err != nil {
-		fmt.Printf("Server error: %v\n", err)
+	s, err := createServer()
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
+		os.Exit(1)
 	}
 }

@@ -16,6 +16,18 @@ func TestProxyService_NewProxyService_Normal(t *testing.T) {
 	assert.NotNil(t, service.logger)
 }
 
+func TestProxyService_RunProxy_RejectsUnsupportedOAuth(t *testing.T) {
+	service := NewProxyService()
+	for _, cfg := range []*config.Config{
+		{CallbackPort: 3334},
+		{StaticOAuthClientInfo: map[string]interface{}{}},
+		{AuthorizeResource: "resource"},
+	} {
+		err := service.RunProxy(cfg)
+		assert.ErrorContains(t, err, "OAuth options are not supported")
+	}
+}
+
 // TestProxyService_validateServerURL はサーバーURL検証をテストする
 func TestProxyService_validateServerURL_Normal(t *testing.T) {
 	service := NewProxyService()

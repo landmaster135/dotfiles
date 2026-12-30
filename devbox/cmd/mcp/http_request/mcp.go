@@ -2,136 +2,74 @@ package http_request
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
 
 	"github.com/landmaster135/devbox/internal/http_request/domain/models"
-	interfaces "github.com/landmaster135/devbox/internal/http_request/interfaces"
+	"github.com/landmaster135/devbox/internal/http_request/interfaces"
 	usecases "github.com/landmaster135/devbox/internal/http_request/usecases"
-
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
+	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+var mcpInfra = mcpinfra.NewService(nil).Official()
 
-// #==============================================================#
-// ##          Handlers                                          ##
-// #==============================================================#
-func handleHttpRequest(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	method, err := request.RequireString("method")
-	if err != nil {
+func handleHttpRequest(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	args := struct {
+		Method   string `json:"method"`
+		URL      string `json:"url"`
+		Body     string `json:"body"`
+		Encoding string `json:"encoding"`
+	}{Encoding: "auto"}
+	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
 		return nil, err
 	}
-
-	url, err := request.RequireString("url")
-	if err != nil {
-		return nil, err
-	}
-
-	body := request.GetString("body", "")
-	encoding := request.GetString("encoding", "auto")
-
-	// 依存関係の注入
-	apiRepo := interfaces.NewHTTPRepository()
-	apiService := usecases.NewHTTPService(apiRepo)
-
-	// ヘッダーの準備
+	repo := interfaces.NewHTTPRepository()
+	service := usecases.NewHTTPService(repo)
 	headers := make(map[string]string)
-
 	var response *models.HTTPResponse
-	if body != "" {
-		// Content-Typeヘッダーを追加
+	var err error
+	if args.Body != "" {
 		headers["Content-Type"] = "application/json"
-
-		// リクエストを作成
-		apiRequest := &models.HTTPRequest{
-			URL:      url,
-			Method:   method,
-			Headers:  headers,
-			Body:     []byte(body),
-			Encoding: encoding,
-		}
-
-		// リクエストを送信
-		response, err = apiRepo.SendRequest(apiRequest)
+		response, err = repo.SendRequest(&models.HTTPRequest{URL: args.URL, Method: args.Method, Headers: headers, Body: []byte(args.Body), Encoding: args.Encoding})
 	} else {
-		// JSONファイルなしでリクエストを送信（GETなど）
-		response, err = apiService.SendRequestWithoutJSONFile(url, method, headers, encoding)
+		response, err = service.SendRequestWithoutJSONFile(args.URL, args.Method, headers, args.Encoding)
 	}
-
 	if err != nil {
-		return nil, fmt.Errorf("HTTPリクエストの送信に失敗しました: %v", err)
+		return nil, fmt.Errorf("HTTPリクエストの送信に失敗しました: %w", err)
 	}
-
-	// レスポンスを整形
-	formattedResponse, err := apiService.FormatResponse(response)
+	result, err := service.FormatResponse(response)
 	if err != nil {
-		return nil, fmt.Errorf("レスポンスの整形に失敗しました: %v", err)
+		return nil, fmt.Errorf("レスポンスの整形に失敗しました: %w", err)
 	}
-
-	return mcpInfra.NewToolResultText(formattedResponse), nil
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
 }
 
-// #==============================================================#
-// ##          Servers                                           ##
-// #==============================================================#
-func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	prompt := mcpInfra.NewPrompt("system_prompt_01",
-		mcpInfra.WithPromptDescription("This is a prompt for the HTTP client."),
-	)
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
-		return &mcpInfraUsecases.GetPromptResult{
-			Description: "System prompt for the HTTP client.",
-			Messages: []mcpInfraUsecases.PromptMessage{
-				{
-					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: mcpInfra.NewTextContent("You use this great HTTP client well."),
-				},
-			},
-		}, nil
+func createHTTPRequestServer() (*mcp.Server, error) {
+	s := mcpInfra.NewServer("HTTP requestor", "1.0.0")
+	tool := official.NewTool("http_request", "Make HTTP requests to external APIs",
+		official.Property{Name: "method", Type: "string", Required: true, Description: "HTTP method to use", Enum: []string{"GET", "POST", "PUT", "DELETE"}},
+		official.Property{Name: "url", Type: "string", Required: true, Description: "URL to send the request to", Pattern: "^https?://.*"},
+		official.Property{Name: "body", Type: "string", Description: "Request body (for POST/PUT)"},
+		official.Property{Name: "encoding", Type: "string", Description: "Character encoding (shift_jis, utf-8, euc-jp, auto)"})
+	if err := mcpInfra.AddTool(s, tool, handleHttpRequest); err != nil {
+		return nil, err
+	}
+	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the HTTP client."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{Description: "System prompt for the HTTP client.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great HTTP client well."}}}}, nil
 	})
-	return s
-}
-
-func setHttpRequestServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	tool := mcpInfra.NewTool("http_request",
-		mcpInfra.WithDescription("Make HTTP requests to external APIs"),
-		mcpInfra.WithString("method",
-			mcpInfra.Required(),
-			mcpInfra.Description("HTTP method to use"),
-			mcpInfra.Enum("GET", "POST", "PUT", "DELETE"),
-		),
-		mcpInfra.WithString("url",
-			mcpInfra.Required(),
-			mcpInfra.Description("URL to send the request to"),
-			mcpInfra.Pattern("^https?://.*"),
-		),
-		mcpInfra.WithString("body",
-			mcpInfra.Description("Request body (for POST/PUT)"),
-		),
-		mcpInfra.WithString("encoding",
-			mcpInfra.Description("Character encoding (shift_jis, utf-8, euc-jp, auto)"),
-		),
-	)
-	mcpInfra.AddTool(s, tool, handleHttpRequest)
-	return s
-}
-
-func createHTTPRequestServer() *mcpInfraUsecases.MCPServer {
-	s := mcpInfra.NewMCPServer(
-		"HTTP requestor",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-		mcpInfra.WithLogging(),
-	)
-	s = setHttpRequestServer(s)
-	s = addPromptIntoServer(s)
-	return s
+	return s, nil
 }
 
 func BuildMcpServer() {
-	s := createHTTPRequestServer()
-	if err := mcpInfra.ServeStdio(s); err != nil {
-		fmt.Printf("Server error: %v\n", err)
+	s, err := createHTTPRequestServer()
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
+		os.Exit(1)
 	}
 }

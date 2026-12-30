@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // HTTPClient インターフェースを定義
@@ -44,5 +44,46 @@ func returnJSONResult(result interface{}) (*mcpInfraUsecases.CallToolResult, err
 	if err != nil {
 		return nil, err
 	}
-	return mcpInfra.NewToolResultText(string(jsonResult)), nil
+	return textResult(string(jsonResult)), nil
+}
+
+func textResult(text string) *mcpInfraUsecases.CallToolResult {
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: text}}}
+}
+func getArguments(request *mcpInfraUsecases.CallToolRequest) map[string]any {
+	var args map[string]any
+	_ = json.Unmarshal(request.Params.Arguments, &args)
+	return args
+}
+func requiredString(request *mcpInfraUsecases.CallToolRequest, key string) (string, error) {
+	value, ok := getArguments(request)[key].(string)
+	if !ok {
+		return "", fmt.Errorf("required string %s missing or invalid", key)
+	}
+	return value, nil
+}
+func requiredInt(request *mcpInfraUsecases.CallToolRequest, key string) (int, error) {
+	value, ok := getArguments(request)[key].(float64)
+	if !ok {
+		return 0, fmt.Errorf("required number %s missing or invalid", key)
+	}
+	return int(value), nil
+}
+func getString(request *mcpInfraUsecases.CallToolRequest, key, fallback string) string {
+	if value, ok := getArguments(request)[key].(string); ok {
+		return value
+	}
+	return fallback
+}
+func getInt(request *mcpInfraUsecases.CallToolRequest, key string, fallback int) int {
+	if value, ok := getArguments(request)[key].(float64); ok {
+		return int(value)
+	}
+	return fallback
+}
+func getBool(request *mcpInfraUsecases.CallToolRequest, key string, fallback bool) bool {
+	if value, ok := getArguments(request)[key].(bool); ok {
+		return value
+	}
+	return fallback
 }

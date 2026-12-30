@@ -11,8 +11,32 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+func TestHTTPRequestServer_InvalidMethod(t *testing.T) {
+	ctx := context.Background()
+	s, err := createHTTPRequestServer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := s.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	result, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "http_request", Arguments: map[string]any{"method": "INVALID", "url": "https://example.com"}})
+	if err == nil && (result == nil || !result.IsError) {
+		t.Fatalf("invalid method: %#v", result)
+	}
+}
 
 // HTTPリクエストハンドラーのロジックをテストするための関数
 func TestHTTPRequestHandler(t *testing.T) {
@@ -219,7 +243,7 @@ func TestMCPToolHandler(t *testing.T) {
 					return nil, fmt.Errorf("failed to read response: %v", err)
 				}
 
-				return mcpInfra.NewToolResultText(fmt.Sprintf("Status: %d\nBody: %s", resp.StatusCode, string(respBody))), nil
+				return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: fmt.Sprintf("Status: %d\nBody: %s", resp.StatusCode, string(respBody))}}}, nil
 			}
 
 			// ハンドラーを呼び出し
@@ -229,7 +253,7 @@ func TestMCPToolHandler(t *testing.T) {
 
 			// 結果を確認
 			expectedResult := fmt.Sprintf("Status: %d\nBody: %s", tc.expectedStatus, tc.expectedBody)
-			assert.Contains(t, result.Content[0].(mcpInfraUsecases.TextContent).Text, expectedResult)
+			assert.Contains(t, result.Content[0].(*mcpInfraUsecases.TextContent).Text, expectedResult)
 		})
 	}
 }

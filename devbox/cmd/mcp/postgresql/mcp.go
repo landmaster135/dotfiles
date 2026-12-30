@@ -5,137 +5,62 @@ import (
 	"fmt"
 	"os"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
+	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+var mcpInfra = mcpinfra.NewService(nil).Official()
 
-const (
-	version = "1.0.0"
-)
+func setPostgreSQLQueryServer(s *mcp.Server, handler *PostgreSQLMCPHandler) error {
+	tools := []struct {
+		tool    *mcp.Tool
+		handler mcp.ToolHandler
+	}{
+		{official.NewTool("query", "Run a read-only SQL query", official.Property{Name: "sql", Type: "string", Required: true, Description: "SQL query to execute"}), handler.HandleToQuery},
+		{official.NewTool("get_table_schema", "Get schema information for a database table", official.Property{Name: "table_name", Type: "string", Required: true, Description: "Name of the table"}), handler.HandleToGetTableSchema},
+		{official.NewTool("list_tables_minimum", "List all tables in the database"), handler.HandleToListTablesMinimum},
+		{official.NewTool("get_table_schema_minimum", "Get minimal schema information for a database table (column names and data types only)", official.Property{Name: "table_name", Type: "string", Required: true, Description: "Name of the table"}), handler.HandleToGetTableSchemaMinimum},
+		{official.NewTool("list_tables", "List all tables in the database"), handler.HandleToListTables},
+		{official.NewTool("dump_table", "Dump all records from a specified table to a file", official.Property{Name: "table_name", Type: "string", Required: true, Description: "Name of the table to dump"}, official.Property{Name: "output_path", Type: "string", Description: "Absolute directory path to save the dump file (default: current directory)"}, official.Property{Name: "format", Type: "string", Description: "Output format: json, csv, or sql (default: json)"}, official.Property{Name: "limit", Type: "integer", Description: "Maximum number of records to dump (optional)"}), handler.HandleToDumpTable},
+	}
+	for _, entry := range tools {
+		if err := mcpInfra.AddTool(s, entry.tool, entry.handler); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
-// setPostgreSQLQueryServer は受け取ったMCPサーバにPostgreSQL用のツールを付与して、そのMCPサーバを返します。
-func setPostgreSQLQueryServer(databaseURL, timezone string, s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	// PostgreSQLハンドラーを初期化
-	handler, err := NewPostgreSQLMCPHandler(databaseURL, timezone)
+func createPostgreSQLServer(handler *PostgreSQLMCPHandler) (*mcp.Server, error) {
+	s := mcpInfra.NewServer("PostgreSQL Database Server", "1.0.0")
+	if err := setPostgreSQLQueryServer(s, handler); err != nil {
+		return nil, err
+	}
+	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the PostgreSQL client."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{Description: "System prompt for the PostgreSQL client.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great client for PostgreSQL well."}}}}, nil
+	})
+	return s, nil
+}
+
+func BuildPostgreSQLServer() {
+	url := os.Getenv("POSTGRESQL_DATABASE_URL")
+	if url == "" {
+		fmt.Fprintln(os.Stderr, "Error: POSTGRESQL_DATABASE_URL environment variable not set.")
+		os.Exit(1)
+	}
+	handler, err := NewPostgreSQLMCPHandler(url, os.Getenv("POSTGRESQL_TIMEZONE"))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to create PostgreSQL handler: %v\n", err)
 		os.Exit(1)
 	}
-
-	// ツール1: SQL読み取り専用クエリの実行
-	queryTool := mcpInfra.NewTool("query",
-		mcpInfra.WithDescription("Run a read-only SQL query"),
-		mcpInfra.WithString("sql",
-			mcpInfra.Required(),
-			mcpInfra.Description("SQL query to execute"),
-		),
-	)
-	mcpInfra.AddTool(s, queryTool, handler.HandleToQuery)
-
-	// ツール2: テーブルスキーマの取得
-	getTableSchemaTool := mcpInfra.NewTool("get_table_schema",
-		mcpInfra.WithDescription("Get schema information for a database table"),
-		mcpInfra.WithString("table_name",
-			mcpInfra.Required(),
-			mcpInfra.Description("Name of the table"),
-		),
-	)
-	mcpInfra.AddTool(s, getTableSchemaTool, handler.HandleToGetTableSchema)
-
-	// ツール3: テーブル一覧の取得（最小限の情報）
-	listTablesMinimumTool := mcpInfra.NewTool("list_tables_minimum",
-		mcpInfra.WithDescription("List all tables in the database"),
-	)
-	mcpInfra.AddTool(s, listTablesMinimumTool, handler.HandleToListTablesMinimum)
-
-	// ツール4: テーブルの最小限のスキーマ情報を取得
-	getTableSchemaMinimumTool := mcpInfra.NewTool("get_table_schema_minimum",
-		mcpInfra.WithDescription("Get minimal schema information for a database table (column names and data types only)"),
-		mcpInfra.WithString("table_name",
-			mcpInfra.Required(),
-			mcpInfra.Description("Name of the table"),
-		),
-	)
-	mcpInfra.AddTool(s, getTableSchemaMinimumTool, handler.HandleToGetTableSchemaMinimum)
-
-	// ツール5: テーブル一覧の取得
-	listTablesTool := mcpInfra.NewTool("list_tables",
-		mcpInfra.WithDescription("List all tables in the database"),
-	)
-	mcpInfra.AddTool(s, listTablesTool, handler.HandleToListTables)
-
-	// ツール6: テーブルダンプ
-	dumpTableTool := mcpInfra.NewTool("dump_table",
-		mcpInfra.WithDescription("Dump all records from a specified table to a file"),
-		mcpInfra.WithString("table_name",
-			mcpInfra.Required(),
-			mcpInfra.Description("Name of the table to dump"),
-		),
-		mcpInfra.WithString("output_path",
-			mcpInfra.Description("Absolute directory path to save the dump file (default: current directory)"),
-		),
-		mcpInfra.WithString("format",
-			mcpInfra.Description("Output format: json, csv, or sql (default: json)"),
-		),
-		mcpInfra.WithNumber("limit",
-			mcpInfra.Description("Maximum number of records to dump (optional)"),
-		),
-	)
-	mcpInfra.AddTool(s, dumpTableTool, handler.HandleToDumpTable)
-
-	return s
-}
-
-func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	prompt := mcpInfra.NewPrompt("system_prompt_01",
-		mcpInfra.WithPromptDescription("This is a prompt for the PostgreSQL client."),
-	)
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
-		return &mcpInfraUsecases.GetPromptResult{
-			Description: "System prompt for the PostgreSQL client.",
-			Messages: []mcpInfraUsecases.PromptMessage{
-				{
-					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: mcpInfra.NewTextContent("You use this great client for PostgreSQL well."),
-				},
-			},
-		}, nil
-	})
-	return s
-}
-
-func createPostgreSQLServer() *mcpInfraUsecases.MCPServer {
-	// 環境変数からデータベースURLを取得
-	databaseURL := os.Getenv("POSTGRESQL_DATABASE_URL")
-	if databaseURL == "" {
-		fmt.Fprintln(os.Stderr, "Error: POSTGRESQL_DATABASE_URL environment variable not set.")
-		os.Exit(1)
+	defer handler.Close()
+	s, err := createPostgreSQLServer(handler)
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
 	}
-	timezone := os.Getenv("POSTGRESQL_TIMEZONE")
-
-	// MCPサーバーを作成
-	s := mcpInfra.NewMCPServer(
-		"PostgreSQL Database Server",
-		version,
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-		mcpInfra.WithLogging(),
-	)
-	s = setPostgreSQLQueryServer(databaseURL, timezone, s)
-
-	// プロンプト
-	s = addPromptIntoServer(s)
-
-	return s
-}
-
-// BuildPostgreSQLServer はPostgreSQLのMCPサーバーを構築します
-func BuildPostgreSQLServer() {
-	s := createPostgreSQLServer()
-
-	// サーバーを起動
-	if err := mcpInfra.ServeStdio(s); err != nil {
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
+		os.Exit(1)
 	}
 }

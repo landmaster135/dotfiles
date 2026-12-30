@@ -5,7 +5,8 @@ import (
 
 	"github.com/landmaster135/devbox/internal/github/usecases"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // IssueHandler はIssue関連のMCPハンドラーを管理します
@@ -21,26 +22,26 @@ func NewIssueHandler(token string) *IssueHandler {
 }
 
 // handleToCreateIssue は新しいイシューを作成して、結果をJSON形式で返します
-func (h *IssueHandler) handleToCreateIssue(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	owner, err := request.RequireString("owner")
+func (h *IssueHandler) handleToCreateIssue(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	owner, err := requiredString(request, "owner")
 	if err != nil {
 		return nil, err
 	}
 
-	repo, err := request.RequireString("repo")
+	repo, err := requiredString(request, "repo")
 	if err != nil {
 		return nil, err
 	}
 
-	title, err := request.RequireString("title")
+	title, err := requiredString(request, "title")
 	if err != nil {
 		return nil, err
 	}
 
-	body := request.GetString("body", "")
+	body := getString(request, "body", "")
 
 	// 配列パラメータを取得
-	args := request.GetArguments()
+	args := getArguments(request)
 	var labels []interface{}
 	var assignees []interface{}
 
@@ -61,55 +62,55 @@ func (h *IssueHandler) handleToCreateIssue(ctx context.Context, request mcpInfra
 		return nil, err
 	}
 
-	return mcpInfra.NewToolResultText(result), nil
+	return textResult(result), nil
 }
 
 // handleToListIssues はリポジトリのイシュー一覧を取得して、結果をJSON形式で返します
-func (h *IssueHandler) handleToListIssues(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	owner, err := request.RequireString("owner")
+func (h *IssueHandler) handleToListIssues(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	owner, err := requiredString(request, "owner")
 	if err != nil {
 		return nil, err
 	}
 
-	repo, err := request.RequireString("repo")
+	repo, err := requiredString(request, "repo")
 	if err != nil {
 		return nil, err
 	}
 
-	state := request.GetString("state", "")
-	sort := request.GetString("sort", "")
-	direction := request.GetString("direction", "")
-	perPage := request.GetInt("per_page", 30)
-	page := request.GetInt("page", 1)
-	issueNumber := request.GetInt("issue_number", 0)
+	state := getString(request, "state", "")
+	sort := getString(request, "sort", "")
+	direction := getString(request, "direction", "")
+	perPage := getInt(request, "per_page", 30)
+	page := getInt(request, "page", 1)
+	issueNumber := getInt(request, "issue_number", 0)
 
 	result, err := h.issueService.HandleToListIssues(owner, repo, state, sort, direction, perPage, page, issueNumber)
 	if err != nil {
 		return nil, err
 	}
 
-	return mcpInfra.NewToolResultText(result), nil
+	return textResult(result), nil
 }
 
 // handleToUpdateIssue は既存のイシューを更新して、結果をJSON形式で返します
-func (h *IssueHandler) handleToUpdateIssue(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	owner, err := request.RequireString("owner")
+func (h *IssueHandler) handleToUpdateIssue(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	owner, err := requiredString(request, "owner")
 	if err != nil {
 		return nil, err
 	}
 
-	repo, err := request.RequireString("repo")
+	repo, err := requiredString(request, "repo")
 	if err != nil {
 		return nil, err
 	}
 
-	issueNumber := request.GetInt("issue_number", 0)
-	title := request.GetString("title", "")
-	body := request.GetString("body", "")
-	state := request.GetString("state", "")
+	issueNumber := getInt(request, "issue_number", 0)
+	title := getString(request, "title", "")
+	body := getString(request, "body", "")
+	state := getString(request, "state", "")
 
 	// 配列パラメータを取得
-	args := request.GetArguments()
+	args := getArguments(request)
 	var labels []interface{}
 	var assignees []interface{}
 
@@ -130,24 +131,24 @@ func (h *IssueHandler) handleToUpdateIssue(ctx context.Context, request mcpInfra
 		return nil, err
 	}
 
-	return mcpInfra.NewToolResultText(result), nil
+	return textResult(result), nil
 }
 
 // handleToAddIssueComment はイシューにコメントを追加して、結果をJSON形式で返します
-func (h *IssueHandler) handleToAddIssueComment(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	owner, err := request.RequireString("owner")
+func (h *IssueHandler) handleToAddIssueComment(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	owner, err := requiredString(request, "owner")
 	if err != nil {
 		return nil, err
 	}
 
-	repo, err := request.RequireString("repo")
+	repo, err := requiredString(request, "repo")
 	if err != nil {
 		return nil, err
 	}
 
-	issueNumber := request.GetInt("issue_number", 0)
+	issueNumber := getInt(request, "issue_number", 0)
 
-	body, err := request.RequireString("body")
+	body, err := requiredString(request, "body")
 	if err != nil {
 		return nil, err
 	}
@@ -157,133 +158,39 @@ func (h *IssueHandler) handleToAddIssueComment(ctx context.Context, request mcpI
 		return nil, err
 	}
 
-	return mcpInfra.NewToolResultText(result), nil
+	return textResult(result), nil
 }
 
 // setGitHubIssueServer は受け取ったMCPサーバにGitHub用のツールを付与して、そのMCPサーバを返します。
-func setGitHubIssueServer(token string, s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
+func setGitHubIssueServer(token string, s *mcpInfraUsecases.Server) (*mcpInfraUsecases.Server, error) {
 	// IssueHandlerを初期化
 	handler := NewIssueHandler(token)
 
 	// ツール1: イシューの作成
-	createIssueTool := mcpInfra.NewTool("create_issue",
-		mcpInfra.WithDescription("Create a new issue in a GitHub repository"),
-		mcpInfra.WithString("owner",
-			mcpInfra.Required(),
-			mcpInfra.Description("Repository owner"),
-		),
-		mcpInfra.WithString("repo",
-			mcpInfra.Required(),
-			mcpInfra.Description("Repository name"),
-		),
-		mcpInfra.WithString("title",
-			mcpInfra.Required(),
-			mcpInfra.Description("Issue title"),
-		),
-		mcpInfra.WithString("body",
-			mcpInfra.Description("Issue body"),
-		),
-		mcpInfra.WithArray("labels",
-			mcpInfra.Description("Issue labels"),
-		),
-		mcpInfra.WithArray("assignees",
-			mcpInfra.Description("Users to assign to this issue"),
-		),
-	)
-	mcpInfra.AddTool(s, createIssueTool, handler.handleToCreateIssue)
+	createIssueTool := official.NewTool("create_issue", "Create a new issue in a GitHub repository", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "title", Type: "string", Required: true, Description: "Issue title"}, official.Property{Name: "body", Type: "string", Required: false, Description: "Issue body"}, official.Property{Name: "labels", Type: "array", Required: false, Description: "Issue labels", Items: map[string]any{"type": "string"}}, official.Property{Name: "assignees", Type: "array", Required: false, Description: "Users to assign to this issue", Items: map[string]any{"type": "string"}})
+	if err := mcpInfra.AddTool(s, createIssueTool, handler.handleToCreateIssue); err != nil {
+		return nil, err
+	}
 
 	// ツール2: イシュー一覧の取得
-	listIssuesTool := mcpInfra.NewTool("list_issues",
-		mcpInfra.WithDescription("List issues in a GitHub repository or get a specific issue by number"),
-		mcpInfra.WithString("owner",
-			mcpInfra.Required(),
-			mcpInfra.Description("Repository owner"),
-		),
-		mcpInfra.WithString("repo",
-			mcpInfra.Required(),
-			mcpInfra.Description("Repository name"),
-		),
-		mcpInfra.WithString("state",
-			mcpInfra.Description("Issue state: open, closed, or all (default: open)"),
-			mcpInfra.Enum("open", "closed", "all"),
-		),
-		mcpInfra.WithString("sort",
-			mcpInfra.Description("Sort field: created, updated, or comments (default: created)"),
-			mcpInfra.Enum("created", "updated", "comments"),
-		),
-		mcpInfra.WithString("direction",
-			mcpInfra.Description("Sort direction: asc or desc (default: desc)"),
-			mcpInfra.Enum("asc", "desc"),
-		),
-		mcpInfra.WithNumber("per_page",
-			mcpInfra.Description("Results per page (default: 30, max: 100)"),
-		),
-		mcpInfra.WithNumber("page",
-			mcpInfra.Description("Page number (default: 1)"),
-		),
-		mcpInfra.WithNumber("issue_number",
-			mcpInfra.Description("Issue number for getting a specific issue (optional)"),
-		),
-	)
-	mcpInfra.AddTool(s, listIssuesTool, handler.handleToListIssues)
+	listIssuesTool := official.NewTool("list_issues", "List issues in a GitHub repository or get a specific issue by number", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "state", Type: "string", Required: false, Description: "Issue state: open, closed, or all (default: open)", Enum: []string{"open", "closed", "all"}}, official.Property{Name: "sort", Type: "string", Required: false, Description: "Sort field: created, updated, or comments (default: created)", Enum: []string{"created", "updated", "comments"}}, official.Property{Name: "direction", Type: "string", Required: false, Description: "Sort direction: asc or desc (default: desc)", Enum: []string{"asc", "desc"}}, official.Property{Name: "per_page", Type: "integer", Required: false, Description: "Results per page (default: 30, max: 100)"}, official.Property{Name: "page", Type: "integer", Required: false, Description: "Page number (default: 1)"}, official.Property{Name: "issue_number", Type: "integer", Required: false, Description: "Issue number for getting a specific issue (optional)"})
+	if err := mcpInfra.AddTool(s, listIssuesTool, handler.handleToListIssues); err != nil {
+		return nil, err
+	}
 
 	// ツール3: イシューの更新
-	updateIssueTool := mcpInfra.NewTool("update_issue",
-		mcpInfra.WithDescription("Update an existing issue in a GitHub repository"),
-		mcpInfra.WithString("owner",
-			mcpInfra.Required(),
-			mcpInfra.Description("Repository owner"),
-		),
-		mcpInfra.WithString("repo",
-			mcpInfra.Required(),
-			mcpInfra.Description("Repository name"),
-		),
-		mcpInfra.WithNumber("issue_number",
-			mcpInfra.Required(),
-			mcpInfra.Description("Issue number"),
-		),
-		mcpInfra.WithString("title",
-			mcpInfra.Description("New issue title"),
-		),
-		mcpInfra.WithString("body",
-			mcpInfra.Description("New issue body"),
-		),
-		mcpInfra.WithString("state",
-			mcpInfra.Description("State of the issue: open or closed"),
-			mcpInfra.Enum("open", "closed"),
-		),
-		mcpInfra.WithArray("labels",
-			mcpInfra.Description("New labels for the issue"),
-		),
-		mcpInfra.WithArray("assignees",
-			mcpInfra.Description("New assignees for the issue"),
-		),
-	)
+	updateIssueTool := official.NewTool("update_issue", "Update an existing issue in a GitHub repository", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "issue_number", Type: "integer", Required: true, Description: "Issue number"}, official.Property{Name: "title", Type: "string", Required: false, Description: "New issue title"}, official.Property{Name: "body", Type: "string", Required: false, Description: "New issue body"}, official.Property{Name: "state", Type: "string", Required: false, Description: "State of the issue: open or closed", Enum: []string{"open", "closed"}}, official.Property{Name: "labels", Type: "array", Required: false, Description: "New labels for the issue", Items: map[string]any{"type": "string"}}, official.Property{Name: "assignees", Type: "array", Required: false, Description: "New assignees for the issue", Items: map[string]any{"type": "string"}})
 
-	mcpInfra.AddTool(s, updateIssueTool, handler.handleToUpdateIssue)
+	if err := mcpInfra.AddTool(s, updateIssueTool, handler.handleToUpdateIssue); err != nil {
+		return nil, err
+	}
 
 	// ツール4: イシューコメントの追加
-	addIssueCommentTool := mcpInfra.NewTool("add_issue_comment",
-		mcpInfra.WithDescription("Add a comment to an existing issue"),
-		mcpInfra.WithString("owner",
-			mcpInfra.Required(),
-			mcpInfra.Description("Repository owner"),
-		),
-		mcpInfra.WithString("repo",
-			mcpInfra.Required(),
-			mcpInfra.Description("Repository name"),
-		),
-		mcpInfra.WithNumber("issue_number",
-			mcpInfra.Required(),
-			mcpInfra.Description("Issue number"),
-		),
-		mcpInfra.WithString("body",
-			mcpInfra.Required(),
-			mcpInfra.Description("Comment body"),
-		),
-	)
+	addIssueCommentTool := official.NewTool("add_issue_comment", "Add a comment to an existing issue", official.Property{Name: "owner", Type: "string", Required: true, Description: "Repository owner"}, official.Property{Name: "repo", Type: "string", Required: true, Description: "Repository name"}, official.Property{Name: "issue_number", Type: "integer", Required: true, Description: "Issue number"}, official.Property{Name: "body", Type: "string", Required: true, Description: "Comment body"})
 
-	mcpInfra.AddTool(s, addIssueCommentTool, handler.handleToAddIssueComment)
+	if err := mcpInfra.AddTool(s, addIssueCommentTool, handler.handleToAddIssueComment); err != nil {
+		return nil, err
+	}
 
-	return s
+	return s, nil
 }

@@ -1,8 +1,34 @@
 package postgresql
 
 import (
+	"context"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+func TestPostgreSQLServer_RegistersTools(t *testing.T) {
+	ctx := context.Background()
+	s, err := createPostgreSQLServer(&PostgreSQLMCPHandler{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := s.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	tools, err := cs.ListTools(ctx, nil)
+	if err != nil || len(tools.Tools) != 6 {
+		t.Fatalf("tools: %#v, %v", tools, err)
+	}
+}
 
 // TestSetPostgreSQLQueryServer はSetPostgreSQLQueryServer関数をテストします
 func TestSetPostgreSQLQueryServer_Normal(t *testing.T) {

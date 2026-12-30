@@ -2,24 +2,18 @@ package web_clipper
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func createMockCallToolRequest(arguments map[string]interface{}) mcpInfraUsecases.CallToolRequest {
-	return mcpInfraUsecases.CallToolRequest{
-		Request: mcpInfraUsecases.Request{
-			Method: "tools/call",
-		},
-		Params: mcpInfraUsecases.CallToolParams{
-			Name:      "patch_markdown",
-			Arguments: arguments,
-		},
-	}
+func createMockCallToolRequest(arguments map[string]interface{}) *mcp.CallToolRequest {
+	raw, _ := json.Marshal(arguments)
+	return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "patch_markdown", Arguments: raw}}
 }
 
 func TestCreateConfigFromRequest_Normal(t *testing.T) {
@@ -119,7 +113,7 @@ func TestHandlePatchMarkdown_Normal(t *testing.T) {
 		t.Fatal("result content is empty")
 	}
 
-	textContent, ok := result.Content[0].(mcpInfraUsecases.TextContent)
+	textContent, ok := result.Content[0].(*mcp.TextContent)
 	if !ok {
 		t.Fatalf("unexpected content type: %T", result.Content[0])
 	}
@@ -160,12 +154,7 @@ func TestHandlePatchMarkdown_Error(t *testing.T) {
 func TestAddPromptIntoServer_Normal(t *testing.T) {
 	t.Parallel()
 
-	s := mcpInfra.NewMCPServer(
-		"Test Web Clipper",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-	)
+	s := mcpInfra.NewServer("Test Web Clipper", "1.0.0")
 
 	result := addPromptIntoServer(s)
 	if result == nil {
@@ -176,7 +165,10 @@ func TestAddPromptIntoServer_Normal(t *testing.T) {
 func TestCreateWebClipperServer_Normal(t *testing.T) {
 	t.Parallel()
 
-	s := createWebClipperServer()
+	s, err := createWebClipperServer()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if s == nil {
 		t.Fatal("expected server but got nil")
 	}

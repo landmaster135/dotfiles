@@ -1,17 +1,8 @@
 # MCPツール実装ガイド（入口）
 
-このドキュメントは、MCPツール実装の入口です。
+MCP サーバーは `internal/mcp_infra_official` と公式 Go SDK を使用します。ツール登録、入力検証、結果、stdio の実装方法は [実装ガイド](guide.md) を参照してください。
 
-## MCP固有の実装手順
-
-1. `cmd/mcp/{server_name}/` と必要なハンドラーを実装する
-2. `mcp.NewTool(...)` でツール定義（説明・必須パラメータ・型）を追加する
-3. MCP から `usecases` を呼び出す構成にする
-4. 必須入力は `request.Require*`、任意入力は `request.Get*` で取得する
-5. 処理結果は `mcp.CallToolResult` として返却し、標準出力は使用しない
-6. `cmd/mcp/router.go` にルーティングを追加する
-7. `.config/codex/mcp_linux/config.toml` に対象サーバーのエントリを追加する
-
-## 実装パターン
-
-実装パターンとアンチパターンの詳細は `docs/tool_implementation/mcp/guide.md` を参照してください。
+1. 業務処理を `internal/{tool}/usecases` に置き、`cmd/mcp/{server}` で MCP の入力・出力を変換する。
+2. 公式基盤の `Service.Official()` から adapter を取得し、サーバー・ツール・プロンプトを登録する。
+3. `cmd/mcp/router.go` に起動経路を追加する。新規サーバーのクライアント設定を追加する場合は `.config/codex/mcp_linux/config.toml` を確認する。
+4. in-memory transport でクライアントから一覧取得・正常入力・不正入力を検証する。標準出力には MCP 通信以外を書かない。

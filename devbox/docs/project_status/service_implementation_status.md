@@ -94,7 +94,7 @@
 | kana-converter                              | ✅  | ❌️  | ❌️  | ❌️ |
 | machine-info                                | ✅  | ❌️  | ❌️  | ❌️ |
 | markdown-crafter                            | ✅  | ❌️  | ❌️  | ❌️ |
-| mcp-infra-mark3labs                         | ✅  | ❌️  | ❌️  | ❌️ |
+| mcp-infra-official                          | ✅  | ❌️  | ❌️  | ❌️ |
 | mcp-remote                                  | ✅  | ❌️  | ❌️  | ❌️ |
 | memory                                      | ✅  | ❌️  | ❌️  | ❌️ |
 | memos                                       | ✅  | ❌️  | ❌️  | ❌️ |

@@ -5,65 +5,41 @@ import (
 	"fmt"
 	"os"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/landmaster135/devbox/internal/gdrive/usecases"
+	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+var mcpInfra = mcpinfra.NewService(nil).Official()
 
-// バージョン情報
-const version = "0.1.0"
-
-func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	prompt := mcpInfra.NewPrompt("system_prompt_01",
-		mcpInfra.WithPromptDescription("This is a prompt for the Google Drive client."),
-	)
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
-		return &mcpInfraUsecases.GetPromptResult{
-			Description: "System prompt for the Google Drive client.",
-			Messages: []mcpInfraUsecases.PromptMessage{
-				{
-					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: mcpInfra.NewTextContent("You use this great client for Google Drive well."),
-				},
-			},
-		}, nil
-	})
-	return s
-}
-
-// createGoogleDriveServer はGoogleドライブのMCPサーバーを作成します
-func createGoogleDriveServer() *mcpInfraUsecases.MCPServer {
-	// 環境変数から認証情報のパスを取得
-	credentialsPath := os.Getenv("GDRIVE_CREDENTIALS_PATH")
-	if credentialsPath == "" {
-		fmt.Fprintln(os.Stderr, "Warning: GDRIVE_CREDENTIALS_PATH environment variable not set. Using default path.")
-		credentialsPath = ".gdrive-server-credentials.json"
+func createGoogleDriveServer(service *usecases.Service) (*mcp.Server, error) {
+	s := mcpInfra.NewServer("Google Drive API Server", "0.1.0")
+	if err := setGoogleDriveServer(service, s); err != nil {
+		return nil, err
 	}
-
-	// MCPサーバーを作成
-	s := mcpInfra.NewMCPServer(
-		"Google Drive API Server",
-		version,
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-		mcpInfra.WithLogging(),
-	)
-
-	// Googleドライブ機能を設定
-	s = SetGoogleDriveServer(credentialsPath, s)
-
-	// プロンプト
-	s = addPromptIntoServer(s)
-
-	return s
+	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the Google Drive client."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{Description: "System prompt for the Google Drive client.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great client for Google Drive well."}}}}, nil
+	})
+	return s, nil
 }
 
-// BuildGoogleDriveServer はGoogleドライブのMCPサーバーを構築します
 func BuildGoogleDriveServer() {
-	s := createGoogleDriveServer()
-
-	// サーバーを起動
-	if err := mcpInfra.ServeStdio(s); err != nil {
+	credentials := os.Getenv("GDRIVE_CREDENTIALS_PATH")
+	if credentials == "" {
+		credentials = ".gdrive-server-credentials.json"
+	}
+	service := usecases.NewService(nil, nil)
+	err := service.Connect(context.Background(), credentials, "token.json")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Google Drive initialization: %v\n", err)
+		os.Exit(1)
+	}
+	s, err := createGoogleDriveServer(service)
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
+	}
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
+		os.Exit(1)
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // MockEnvironmentProvider はテスト用の環境変数プロバイダー
@@ -136,7 +136,10 @@ func TestCreateConfigFromEnv(t *testing.T) {
 
 // TestCreateNotionSyncServer はMCPサーバーの作成をテストする
 func TestCreateNotionSyncServer(t *testing.T) {
-	server := createNotionSyncServer()
+	server, err := createNotionSyncServer()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if server == nil {
 		t.Errorf("サーバーがnilです")
@@ -155,18 +158,7 @@ func TestHandlePatchPageWithMockRequest(t *testing.T) {
 	t.Setenv("NOTION_ENDPOINT_URL", "http://localhost:9999/invalid_endpoint")
 
 	// モックリクエストを作成
-	mockRequest := mcpInfraUsecases.CallToolRequest{
-		Params: mcpInfraUsecases.CallToolParams{
-			Name: "patch_page",
-			Arguments: map[string]interface{}{
-				"markdown_content": "# Test Content",
-				"page_id":          "test_page_id",
-				"toggle_h1":        true,
-				"toggle_h2":        false,
-				"toggle_h3":        true,
-			},
-		},
-	}
+	mockRequest := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "patch_page", Arguments: []byte(`{"markdown_content":"# Test Content","page_id":"test_page_id","toggle_h1":true,"toggle_h2":false,"toggle_h3":true}`)}}
 
 	ctx := context.Background()
 
@@ -197,15 +189,7 @@ func TestHandlePatchPageMissingMarkdownContent(t *testing.T) {
 	t.Setenv("NOTION_ENDPOINT_URL", "http://localhost:8080/test")
 
 	// markdown_contentが不足しているモックリクエストを作成
-	mockRequest := mcpInfraUsecases.CallToolRequest{
-		Params: mcpInfraUsecases.CallToolParams{
-			Name: "patch_page",
-			Arguments: map[string]interface{}{
-				"page_id":   "test_page_id",
-				"toggle_h1": true,
-			},
-		},
-	}
+	mockRequest := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "patch_page", Arguments: []byte(`{"page_id":"test_page_id","toggle_h1":true}`)}}
 
 	ctx := context.Background()
 

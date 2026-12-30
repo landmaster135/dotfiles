@@ -5,61 +5,36 @@ import (
 	"fmt"
 	"os"
 
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+var mcpInfra = mcpinfra.NewService(nil).Official()
 
-func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	prompt := mcpInfra.NewPrompt("system_prompt_01",
-		mcpInfra.WithPromptDescription("This is a prompt for the GitHub client."),
-	)
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
-		return &mcpInfraUsecases.GetPromptResult{
-			Description: "System prompt for the GitHub client.",
-			Messages: []mcpInfraUsecases.PromptMessage{
-				{
-					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: mcpInfra.NewTextContent("You use this great GitHub client well."),
-				},
-			},
-		}, nil
-	})
-	return s
-}
-
-func createGitHubServer() *mcpInfraUsecases.MCPServer {
-	// 環境変数からGitHubトークンを取得
+func createGitHubServer() (*mcp.Server, error) {
 	token := os.Getenv("GITHUB_PERSONAL_ACCESS_TOKEN")
 	if token == "" {
-		fmt.Println("Warning: GITHUB_PERSONAL_ACCESS_TOKEN environment variable not set. API rate limits will be restricted.")
+		fmt.Fprintln(os.Stderr, "Warning: GITHUB_PERSONAL_ACCESS_TOKEN environment variable not set. API rate limits will be restricted.")
 	}
-
-	// MCPサーバーを作成
-	s := mcpInfra.NewMCPServer(
-		"GitHub API Server",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-		mcpInfra.WithLogging(),
-	)
-	s = setGitHubIssueServer(token, s)
-	s = setGitHubPullRequestServer(token, s)
-	s = setGitHubRepositoryServer(token, s)
-	s = setGitHubGlobalServer(token, s)
-
-	// プロンプト
-	s = addPromptIntoServer(s)
-
-	return s
+	s := mcpInfra.NewServer("GitHub API Server", "1.0.0")
+	for _, register := range []func(string, *mcp.Server) (*mcp.Server, error){setGitHubIssueServer, setGitHubPullRequestServer, setGitHubRepositoryServer, setGitHubGlobalServer} {
+		if _, err := register(token, s); err != nil {
+			return nil, err
+		}
+	}
+	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a prompt for the GitHub client."}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{Description: "System prompt for the GitHub client.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this great GitHub client well."}}}}, nil
+	})
+	return s, nil
 }
 
-// BuildGitHubServer はGitHubのMCPサーバーを構築します
 func BuildGitHubServer() {
-	s := createGitHubServer()
-
-	// サーバーを起動
-	if err := mcpInfra.ServeStdio(s); err != nil {
-		fmt.Printf("Server error: %v\n", err)
+	s, err := createGitHubServer()
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
+		os.Exit(1)
 	}
 }

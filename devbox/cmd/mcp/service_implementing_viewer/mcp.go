@@ -2,117 +2,74 @@ package service_implementing_viewer
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 
-	usecases "github.com/landmaster135/devbox/internal/service_implementing_viewer/usecases"
-
-	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_mark3labs/usecases"
+	"github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/official"
+	mcpinfra "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
+	"github.com/landmaster135/devbox/internal/service_implementing_viewer/usecases"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Mark3labs()
+var mcpInfra = mcpinfra.NewService(nil).Official()
 
-func handleGetServiceImplementingStatus(ctx context.Context, request mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
-	rootDir, err := request.RequireString("root_dir")
-	if err != nil {
-		return nil, err
-	}
-
-	targetDirsStr, err := request.RequireString("target_dirs")
-	if err != nil {
-		return nil, err
-	}
-
-	operation, err := request.RequireString("operation")
-	if err != nil {
-		return nil, err
-	}
-
-	// target_dirsをカンマ区切りで分割
-	targetDirs := parseTargetDirs(targetDirsStr)
-	if len(targetDirs) == 0 {
-		return nil, fmt.Errorf("target_dirsが空です")
-	}
-
-	if operation != "output" {
-		return nil, fmt.Errorf("未対応のoperationです: %s", operation)
-	}
-
-	// ServiceImplementingViewerServiceを初期化
-	service := usecases.NewServiceImplementingViewerService(rootDir, targetDirs)
-	result, _, err := service.GetServiceImplementingStatus()
-	if err != nil {
-		return nil, fmt.Errorf("サービス実装状況の取得に失敗しました: %v", err)
-	}
-
-	return mcpInfra.NewToolResultText(result), nil
-}
-
-// parseTargetDirs はカンマ区切りの文字列をスライスに変換する
-func parseTargetDirs(targetDirs string) []string {
-	if targetDirs == "" {
-		return []string{}
-	}
-
-	dirs := strings.Split(targetDirs, ",")
-	result := make([]string, 0, len(dirs))
-	for _, dir := range dirs {
-		trimmed := strings.TrimSpace(dir)
-		if trimmed != "" {
-			result = append(result, trimmed)
+func parseTargetDirs(value string) []string {
+	var result []string
+	for _, part := range strings.Split(value, ",") {
+		if value := strings.TrimSpace(part); value != "" {
+			result = append(result, value)
 		}
 	}
 	return result
 }
 
-func addPromptIntoServer(s *mcpInfraUsecases.MCPServer) *mcpInfraUsecases.MCPServer {
-	prompt := mcpInfra.NewPrompt("system_prompt_01",
-		mcpInfra.WithPromptDescription("This is a service implementing viewer prompt"),
-	)
-	mcpInfra.AddPrompt(s, prompt, func(ctx context.Context, request mcpInfraUsecases.GetPromptRequest) (*mcpInfraUsecases.GetPromptResult, error) {
-		return &mcpInfraUsecases.GetPromptResult{
-			Description: "System prompt for service implementing viewer.",
-			Messages: []mcpInfraUsecases.PromptMessage{
-				{
-					Role:    mcpInfraUsecases.RoleAssistant,
-					Content: mcpInfra.NewTextContent("You use this service implementing viewer well."),
-				},
-			},
-		}, nil
+func handleGetServiceImplementingStatus(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var args struct {
+		RootDir    string `json:"root_dir"`
+		TargetDirs string `json:"target_dirs"`
+		Operation  string `json:"operation"`
+	}
+	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+	dirs := parseTargetDirs(args.TargetDirs)
+	if len(dirs) == 0 {
+		return nil, fmt.Errorf("target_dirsが空です")
+	}
+	if args.Operation != "output" {
+		return nil, fmt.Errorf("未対応のoperationです: %s", args.Operation)
+	}
+	result, _, err := usecases.NewServiceImplementingViewerService(args.RootDir, dirs).GetServiceImplementingStatus()
+	if err != nil {
+		return nil, fmt.Errorf("サービス実装状況の取得に失敗しました: %w", err)
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: result}}}, nil
+}
+
+func createServer() (*mcp.Server, error) {
+	s := mcpInfra.NewServer("Service Implementing Viewer", "1.0.0")
+	tool := official.NewTool("get_service_implementing_status", "Get service implementation status across different directories",
+		official.Property{Name: "operation", Type: "string", Required: true, Description: "Operation to execute (output)"},
+		official.Property{Name: "root_dir", Type: "string", Required: true, Description: "Absolute path to the root directory"},
+		official.Property{Name: "target_dirs", Type: "string", Required: true, Description: "Target directories to check (comma-separated)"})
+	if err := mcpInfra.AddTool(s, tool, handleGetServiceImplementingStatus); err != nil {
+		return nil, err
+	}
+	mcpInfra.AddPrompt(s, &mcp.Prompt{Name: "system_prompt_01", Description: "This is a service implementing viewer prompt"}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{Description: "System prompt for service implementing viewer.", Messages: []*mcp.PromptMessage{{Role: mcpinfra.RoleAssistant, Content: &mcp.TextContent{Text: "You use this service implementing viewer well."}}}}, nil
 	})
-	return s
+	return s, nil
 }
 
 func BuildServiceImplementingViewerServer() {
-	s := mcpInfra.NewMCPServer(
-		"Service Implementing Viewer",
-		"1.0.0",
-		mcpInfra.WithResourceCapabilities(true, true),
-		mcpInfra.WithPromptCapabilities(true),
-		mcpInfra.WithLogging(),
-	)
-
-	getServiceImplementingStatusTool := mcpInfra.NewTool("get_service_implementing_status",
-		mcpInfra.WithDescription("Get service implementation status across different directories"),
-		mcpInfra.WithString("operation",
-			mcpInfra.Required(),
-			mcpInfra.Description("Operation to execute (output)"),
-		),
-		mcpInfra.WithString("root_dir",
-			mcpInfra.Required(),
-			mcpInfra.Description("Absolute path to the root directory"),
-		),
-		mcpInfra.WithString("target_dirs",
-			mcpInfra.Required(),
-			mcpInfra.Description("Target directories to check (comma-separated)"),
-		),
-	)
-	mcpInfra.AddTool(s, getServiceImplementingStatusTool, handleGetServiceImplementingStatus)
-
-	// プロンプト
-	s = addPromptIntoServer(s)
-
-	if err := mcpInfra.ServeStdio(s); err != nil {
-		fmt.Printf("Server error: %v\n", err)
+	s, err := createServer()
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
+		os.Exit(1)
 	}
 }
