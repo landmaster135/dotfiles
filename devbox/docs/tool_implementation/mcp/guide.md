@@ -4,12 +4,12 @@
 
 ## ツール登録と入力
 
-`Service.Official().NewTool` で object 型の入力スキーマを作り、同じ adapter の `AddTool` で handler を登録します。MCP の型は `internal/mcp_infra_official/usecases` から参照します。`cmd/mcp` の本番コードは SDK や `infrastructures` を直接 import しません。テストでは、インメモリ接続用の `infrastructures/testutil` のみ利用できます。`Property` には型、必須、説明、enum、minimum、pattern、配列要素を設定できます。`AddTool` はスキーマを登録時に解決し、呼び出し時に引数を検証します。公式 SDK の `Server.AddTool` 自体は入力を自動検証しません。
+`Service.Adapter().NewTool` で object 型の入力スキーマを作り、同じ adapter の `AddTool` で handler を登録します。MCP の型は `internal/mcp_infra_official/usecases` から参照します。`cmd/mcp` の本番コードは SDK や `infrastructures` を直接 import しません。テストでは、インメモリ接続用の `infrastructures/testutil` のみ利用できます。`Property` には型、必須、説明、enum、minimum、pattern、配列要素を設定できます。`AddTool` はスキーマを登録時に解決し、呼び出し時に引数を検証します。公式 SDK の `Server.AddTool` 自体は入力を自動検証しません。
 
 handler は `func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)` です。`request.Params.Arguments` を `encoding/json` で型付き struct にデコードし、任意値はデコード前に既定値を設定します。省略とゼロ値を区別する場合はポインターを使います。結果の `Content` には `&mcpInfraUsecases.TextContent{Text: ...}` を設定します。業務エラーは handler から返し、adapter が `IsError` を設定した結果に変換します。
 
 ```go
-adapter := mcpInfraUsecases.NewService(nil).Official()
+adapter := mcpInfraUsecases.NewService(nil).Adapter()
 server := adapter.NewServer("Example", "1.0.0")
 tool := adapter.NewTool("greet", "Return a greeting",
     mcpInfraUsecases.Property{Name: "name", Type: "string", Required: true, Description: "Name"},

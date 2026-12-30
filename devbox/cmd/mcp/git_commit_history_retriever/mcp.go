@@ -11,7 +11,7 @@ import (
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 func addPromptIntoServer(s *mcpInfraUsecases.Server) *mcpInfraUsecases.Server {
 	mcpInfra.AddPrompt(s, &mcpInfraUsecases.Prompt{

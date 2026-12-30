@@ -11,7 +11,7 @@ import (
 	usecases "github.com/landmaster135/devbox/internal/notion_sync/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 type EnvironmentProvider interface{ GetEnv(string) string }
 type StandardEnvironmentProvider struct{}

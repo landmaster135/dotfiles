@@ -11,7 +11,7 @@ import (
 	usecases "github.com/landmaster135/devbox/internal/shell/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 func handleShellExecute(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	var args struct {

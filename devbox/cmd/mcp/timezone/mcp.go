@@ -10,7 +10,7 @@ import (
 	"github.com/landmaster135/devbox/internal/timezone/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 func requiredString(request *mcpInfraUsecases.CallToolRequest, key string) (string, error) {
 	var args map[string]json.RawMessage

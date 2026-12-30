@@ -11,7 +11,7 @@ import (
 	webClipperUsecases "github.com/landmaster135/devbox/internal/web_clipper/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 func createConfigFromRequest(request *mcpInfraUsecases.CallToolRequest) (*webClipperConfig.Config, error) {
 	var args struct {

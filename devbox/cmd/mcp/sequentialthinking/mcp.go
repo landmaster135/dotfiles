@@ -10,7 +10,7 @@ import (
 	usecases "github.com/landmaster135/devbox/internal/sequential_thinking/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 func handleSequentialThinking(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 	var args map[string]any

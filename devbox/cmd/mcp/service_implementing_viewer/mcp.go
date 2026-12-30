@@ -11,7 +11,7 @@ import (
 	"github.com/landmaster135/devbox/internal/service_implementing_viewer/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 func parseTargetDirs(value string) []string {
 	var result []string

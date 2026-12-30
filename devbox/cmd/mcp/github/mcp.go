@@ -8,7 +8,7 @@ import (
 	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 func createGitHubServer() (*mcpInfraUsecases.Server, error) {
 	token := os.Getenv("GITHUB_PERSONAL_ACCESS_TOKEN")

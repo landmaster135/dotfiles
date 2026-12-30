@@ -11,7 +11,7 @@ import (
 	"github.com/landmaster135/devbox/internal/open_weather_map/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 type EnvironmentProvider interface{ GetEnv(string) string }
 type StandardEnvironmentProvider struct{}

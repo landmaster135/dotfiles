@@ -128,7 +128,7 @@ func (p *ProxyTransport) Start(parent context.Context) error {
 }
 
 func (p *ProxyTransport) newServer(ctx context.Context, session *mcp.ClientSession) (*mcp.Server, error) {
-	adapter := mcpInfraUsecases.NewService(nil).Official()
+	adapter := mcpInfraUsecases.NewService(nil).Adapter()
 	server := adapter.NewServer("MCP Remote Proxy", "1.0.0")
 	names := make(map[string]bool)
 	for tool, err := range session.Tools(ctx, nil) {

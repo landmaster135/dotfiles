@@ -10,7 +10,7 @@ import (
 	usecases "github.com/landmaster135/devbox/internal/ops_for_golang/usecases"
 )
 
-var mcpInfra = mcpInfraUsecases.NewService(nil).Official()
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
 type arguments struct {
 	Directory     string `json:"directory"`

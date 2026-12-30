@@ -40,4 +40,4 @@ func NewService(adapter infrastructures.Adapter) *Service {
 	return &Service{adapter: adapter}
 }
 
-func (s *Service) Official() infrastructures.Adapter { return s.adapter }
+func (s *Service) Adapter() infrastructures.Adapter { return s.adapter }
