@@ -21,11 +21,15 @@ func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 func TestForgejoServer_Operations(t *testing.T) {
 	client := &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
-		if r.Header.Get("Authorization") != "token secret" {
+		if r.URL.Path == "/api/v1/version" && r.Header.Get("Authorization") != "" {
+			t.Error("connection check must not send authorization")
+		} else if r.URL.Path != "/api/v1/version" && r.Header.Get("Authorization") != "token secret" {
 			t.Errorf("authorization = %q", r.Header.Get("Authorization"))
 		}
 		var body string
 		switch {
+		case r.Method == "GET" && r.URL.Path == "/api/v1/version":
+			body = `{"version":"10.0.0"}`
 		case r.Method == "GET" && r.URL.Path == "/api/v1/users/alice/repos":
 			body = `[{"name":"repo","full_name":"alice/repo"}]`
 		case r.Method == "GET" && r.URL.Path == "/api/v1/repos/alice/repo/issues":
@@ -63,7 +67,7 @@ func TestForgejoServer_Operations(t *testing.T) {
 	ctx := context.Background()
 	session := mcpTest.Connect(t, ctx, server)
 	listed, err := session.ListTools(ctx, nil)
-	if err != nil || len(listed.Tools) != 4 {
+	if err != nil || len(listed.Tools) != 5 {
 		t.Fatalf("tools: %v %v", listed, err)
 	}
 	for _, tool := range listed.Tools {
@@ -81,6 +85,7 @@ func TestForgejoServer_Operations(t *testing.T) {
 		want string
 	}{
 		{"list_issues", map[string]any{}, `[]`},
+		{"check_connection", map[string]any{}, `{"connected":true}`},
 		{"list_pull_requests", map[string]any{"repo": "repo"}, `"number":7`},
 		{"create_pull_request", map[string]any{"repo": "repo", "title": "title", "head": "topic", "base": "main", "body": "text"}, `"number":8`},
 	} {
@@ -126,6 +131,14 @@ func TestForgejoServer_APIError(t *testing.T) {
 	}
 	ctx := context.Background()
 	session := mcpTest.Connect(t, ctx, server)
+	connection, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "check_connection", Arguments: map[string]any{}})
+	if err != nil || connection == nil || connection.IsError || len(connection.Content) != 1 {
+		t.Fatalf("connection result = %#v, err = %v", connection, err)
+	}
+	text, ok := connection.Content[0].(*mcp.TextContent)
+	if !ok || text.Text != `{"connected":false}` {
+		t.Fatalf("unexpected connection result: %#v", connection.Content)
+	}
 	for _, name := range []string{"list_issues", "list_pull_requests", "create_pull_request"} {
 		args := map[string]any{"repo": "repo", "title": "title", "head": "topic", "base": "main"}
 		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})

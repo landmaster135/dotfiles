@@ -16,6 +16,7 @@ import (
 var adapter = mcp.NewService(nil).Adapter()
 
 type forgejoService interface {
+	CheckConnection() bool
 	ListIssues() ([]usecases.IssueRecord, error)
 	ListPullRequests(string, string, int, int) (json.RawMessage, error)
 	CreatePullRequest(string, string, string, string, string) (json.RawMessage, error)
@@ -32,6 +33,11 @@ func createServer(service forgejoService) (*mcp.Server, error) {
 		tool    *mcp.Tool
 		handler mcp.ToolHandler
 	}{
+		{adapter.NewTool("check_connection", "Check whether the configured Forgejo version API is reachable"), func(_ context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return result(struct {
+				Connected bool `json:"connected"`
+			}{Connected: service.CheckConnection()}, nil)
+		}},
 		{adapter.NewTool("list_issues", "List issues in the configured user's repositories"), func(_ context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			value, err := service.ListIssues()
 			return result(value, err)

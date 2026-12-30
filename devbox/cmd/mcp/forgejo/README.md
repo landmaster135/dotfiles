@@ -12,10 +12,13 @@ Codex の設定例は `.config/agents/codex/mcp_linux/config.toml` の `[mcp_ser
 
 | 名前 | 引数 | 説明 |
 |---|---|---|
+| `check_connection` | なし | Forgejo のバージョン API に接続できるかを `connected` の真偽値で返します。 |
 | `list_issues` | なし | 設定ユーザーのリポジトリ配下の全状態の Issue を取得します。PR は含みません。 |
 | `list_pull_requests` | 必須 `repo`、任意 `state`、`page`、`per_page` | 設定ユーザーがオーナーのリポジトリの PR を 1 ページ取得します。`state` は `open`（既定）、`closed`、`all`。`page` は既定 1、`per_page` は既定 30、最大 100。 |
 | `create_pull_request` | 必須 `repo`、`title`、`head`、`base`、任意 `body` | 設定ユーザーがオーナーのリポジトリに PR を作成します。 |
 | `create_pull_request_with_current_branch` | 必須 `repo`、`title`、`base`、`repo_path`、任意 `body` | ローカル Git リポジトリの現在のブランチを `head` として PR を作成します。`repo_path` は絶対パスです。 |
+
+`check_connection` はバージョン API を呼び出します。通信エラーや不正な応答は `{"connected":false}` になります。ホスト名、ユーザー名、トークン、エラー詳細は返しません。この結果では接続先やアカウントの一致、トークンの有効性や権限は確認できません。
 
 Issue 一覧は Forgejo CLI の `issue list` と同じ処理を利用します。各リポジトリの Issue はページ送りで取得しますが、リポジトリ一覧は Forgejo SDK の既定の 1 ページのみです。
 

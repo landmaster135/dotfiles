@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	forgejo "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
 
 	gitInfra "github.com/landmaster135/devbox/internal/forgejo/infrastructures/git"
-	commonUsecases "github.com/landmaster135/devbox/internal/forgejo/usecases/common"
 	issueList "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/issue_list"
 	pullCreate "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/pull_create"
 	pullList "github.com/landmaster135/devbox/internal/forgejo/usecases/operations/pull_list"
@@ -39,7 +39,7 @@ type Service struct {
 	host              string
 	username          string
 	token             string
-	httpClient        commonUsecases.HTTPClient
+	httpClient        *http.Client
 	reposWorkers      int
 	gitBranchProvider GitBranchProvider
 }
@@ -124,6 +124,23 @@ func (s *Service) ListIssues() ([]IssueRecord, error) {
 		Username: s.username,
 	})
 	return operation.Execute()
+}
+
+// CheckConnection は Forgejo のバージョン API に接続できるか確認します。
+func (s *Service) CheckConnection() bool {
+	host, err := url.Parse(s.host)
+	if err != nil || host.Scheme == "" || host.Host == "" || host.RawQuery != "" || host.ForceQuery || host.Fragment != "" {
+		return false
+	}
+	host.User = nil
+	httpClient := *s.httpClient
+	httpClient.Jar = nil
+	client, err := forgejo.NewClient(host.String(), forgejo.SetHTTPClient(&httpClient), forgejo.SetForgejoVersion(""))
+	if err != nil {
+		return false
+	}
+	version, _, err := client.ServerVersion()
+	return err == nil && strings.TrimSpace(version) != ""
 }
 
 // ListPullRequests は指定リポジトリの PR を取得します。
