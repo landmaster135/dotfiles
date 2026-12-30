@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/http"
 	"strconv"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -15,6 +16,12 @@ import (
 // Adapter owns protocol operations, keeping server setup and validation testable.
 type Adapter interface {
 	NewServer(name, version string) *config.Server
+	NewClient(name, version string) *config.Client
+	NewStreamableHTTPTransport(endpoint string, client *http.Client) config.Transport
+	NewSSETransport(endpoint string, client *http.Client) config.Transport
+	NewInMemoryTransports() (config.Transport, config.Transport)
+	NewSSEHandler(server *config.Server) http.Handler
+	NewStreamableHTTPHandler(server *config.Server) http.Handler
 	NewTool(name, description string, properties ...Property) *config.Tool
 	AddTool(*config.Server, *config.Tool, config.ToolHandler) error
 	AddRawTool(*config.Server, *config.Tool, config.ToolHandler) error
@@ -34,6 +41,31 @@ func NewAdapter() Adapter { return &SDKAdapter{} }
 
 func (*SDKAdapter) NewServer(name, version string) *config.Server {
 	return mcp.NewServer(&mcp.Implementation{Name: name, Version: version}, nil)
+}
+
+func (*SDKAdapter) NewClient(name, version string) *config.Client {
+	return mcp.NewClient(&mcp.Implementation{Name: name, Version: version}, nil)
+}
+
+func (*SDKAdapter) NewStreamableHTTPTransport(endpoint string, client *http.Client) config.Transport {
+	return &mcp.StreamableClientTransport{Endpoint: endpoint, HTTPClient: client, MaxRetries: -1}
+}
+
+func (*SDKAdapter) NewSSETransport(endpoint string, client *http.Client) config.Transport {
+	return &mcp.SSEClientTransport{Endpoint: endpoint, HTTPClient: client}
+}
+
+func (*SDKAdapter) NewInMemoryTransports() (config.Transport, config.Transport) {
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	return serverTransport, clientTransport
+}
+
+func (*SDKAdapter) NewSSEHandler(server *config.Server) http.Handler {
+	return mcp.NewSSEHandler(func(*http.Request) *mcp.Server { return server }, nil)
+}
+
+func (*SDKAdapter) NewStreamableHTTPHandler(server *config.Server) http.Handler {
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
 }
 
 func validateTool(tool *config.Tool) error {

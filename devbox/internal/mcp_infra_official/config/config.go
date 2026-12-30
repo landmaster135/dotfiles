@@ -4,6 +4,9 @@ package config
 import "github.com/modelcontextprotocol/go-sdk/mcp"
 
 type Server = mcp.Server
+type Client = mcp.Client
+type ClientSession = mcp.ClientSession
+type Transport = mcp.Transport
 type Tool = mcp.Tool
 type ToolAnnotations = mcp.ToolAnnotations
 type ToolHandler = mcp.ToolHandler

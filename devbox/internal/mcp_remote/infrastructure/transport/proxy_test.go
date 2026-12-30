@@ -11,31 +11,30 @@ import (
 	"testing"
 	"time"
 
-	"github.com/landmaster135/devbox/internal/mcp_remote/config"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
-func connectTestServer(t *testing.T, server *mcp.Server) *mcp.ClientSession {
+func connectTestServer(t *testing.T, ctx context.Context, server *mcpInfraUsecases.Server) *mcpInfraUsecases.ClientSession {
 	t.Helper()
-	ctx := context.Background()
-	serverTransport, clientTransport := mcp.NewInMemoryTransports()
-	ss, err := server.Connect(ctx, serverTransport, nil)
+	adapter := mcpInfraUsecases.NewService(nil).Adapter()
+	serverTransport, clientTransport := adapter.NewInMemoryTransports()
+	serverSession, err := server.Connect(ctx, serverTransport, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { ss.Close() })
-	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-	cs, err := client.Connect(ctx, clientTransport, nil)
+	t.Cleanup(func() { _ = serverSession.Close() })
+	client := adapter.NewClient("test", "1")
+	clientSession, err := client.Connect(ctx, clientTransport, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { cs.Close() })
-	return cs
+	t.Cleanup(func() { _ = clientSession.Close() })
+	return clientSession
 }
 
 func TestProxyTransport_Connect_TimeoutFallsBack(t *testing.T) {
-	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-	handler := mcp.NewSSEHandler(func(*http.Request) *mcp.Server { return server }, nil)
+	server := mcpInfraUsecases.NewService(nil).Adapter().NewServer("test", "1")
+	handler := mcpInfraUsecases.NewService(nil).Adapter().NewSSEHandler(server)
 	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == "/" && r.URL.Query().Get("sessionid") == "" {
 			_, _ = io.Copy(io.Discard, r.Body)
@@ -48,7 +47,7 @@ func TestProxyTransport_Connect_TimeoutFallsBack(t *testing.T) {
 		handler.ServeHTTP(w, r)
 	}))
 	defer httpServer.Close()
-	proxy := NewProxyTransport(&config.Config{ServerURL: httpServer.URL, TransportStrategy: config.TransportHTTPFirst})
+	proxy := NewProxyTransport(Options{ServerURL: httpServer.URL, TransportStrategy: transportHTTPFirst})
 	proxy.connectTimeout = 100 * time.Millisecond
 	session, err := proxy.connect(context.Background())
 	if err != nil {
@@ -59,22 +58,22 @@ func TestProxyTransport_Connect_TimeoutFallsBack(t *testing.T) {
 }
 
 func TestProxyTransport_CallTool_LongRunning(t *testing.T) {
-	for _, strategy := range []config.TransportStrategy{config.TransportHTTPOnly, config.TransportSSEOnly} {
+	for _, strategy := range []string{transportHTTPOnly, transportSSEOnly} {
 		t.Run(string(strategy), func(t *testing.T) {
-			server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-			server.AddTool(&mcp.Tool{Name: "slow", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			server := mcpInfraUsecases.NewService(nil).Adapter().NewServer("test", "1")
+			server.AddTool(&mcpInfraUsecases.Tool{Name: "slow", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 				time.Sleep(250 * time.Millisecond)
-				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "ok"}}}, nil
+				return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: "ok"}}}, nil
 			})
 			var handler http.Handler
-			if strategy == config.TransportSSEOnly {
-				handler = mcp.NewSSEHandler(func(*http.Request) *mcp.Server { return server }, nil)
+			if strategy == transportSSEOnly {
+				handler = mcpInfraUsecases.NewService(nil).Adapter().NewSSEHandler(server)
 			} else {
-				handler = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
+				handler = mcpInfraUsecases.NewService(nil).Adapter().NewStreamableHTTPHandler(server)
 			}
 			httpServer := httptest.NewServer(handler)
 			defer httpServer.Close()
-			proxy := NewProxyTransport(&config.Config{ServerURL: httpServer.URL, TransportStrategy: strategy})
+			proxy := NewProxyTransport(Options{ServerURL: httpServer.URL, TransportStrategy: strategy})
 			proxy.connectTimeout = 100 * time.Millisecond
 			session, err := proxy.connect(context.Background())
 			if err != nil {
@@ -82,7 +81,7 @@ func TestProxyTransport_CallTool_LongRunning(t *testing.T) {
 			}
 			defer proxy.Stop()
 			defer session.Close()
-			result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "slow"})
+			result, err := session.CallTool(context.Background(), &mcpInfraUsecases.CallToolParams{Name: "slow"})
 			if err != nil || result == nil || result.IsError {
 				t.Fatalf("result: %#v, %v", result, err)
 			}
@@ -94,23 +93,23 @@ func TestProxyTransport_Connect_HTTPAndSSE(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		sse      bool
-		strategy config.TransportStrategy
+		strategy string
 	}{
-		{"http-only", false, config.TransportHTTPOnly},
-		{"sse-only", true, config.TransportSSEOnly},
-		{"http-first-fallback", true, config.TransportHTTPFirst},
-		{"sse-first-fallback", false, config.TransportSSEFirst},
+		{"http-only", false, transportHTTPOnly},
+		{"sse-only", true, transportSSEOnly},
+		{"http-first-fallback", true, transportHTTPFirst},
+		{"sse-first-fallback", false, transportSSEFirst},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			server := mcp.NewServer(&mcp.Implementation{Name: "upstream", Version: "1"}, nil)
-			server.AddTool(&mcp.Tool{Name: "example", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "ok"}}}, nil
+			server := mcpInfraUsecases.NewService(nil).Adapter().NewServer("upstream", "1")
+			server.AddTool(&mcpInfraUsecases.Tool{Name: "example", InputSchema: map[string]any{"type": "object"}}, func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+				return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: "ok"}}}, nil
 			})
 			var handler http.Handler
 			if tc.sse {
-				handler = mcp.NewSSEHandler(func(*http.Request) *mcp.Server { return server }, nil)
+				handler = mcpInfraUsecases.NewService(nil).Adapter().NewSSEHandler(server)
 			} else {
-				handler = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
+				handler = mcpInfraUsecases.NewService(nil).Adapter().NewStreamableHTTPHandler(server)
 			}
 			httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Header.Get("Authorization") != "Bearer test" {
@@ -120,7 +119,7 @@ func TestProxyTransport_Connect_HTTPAndSSE(t *testing.T) {
 				handler.ServeHTTP(w, r)
 			}))
 			defer httpServer.Close()
-			proxy := NewProxyTransport(&config.Config{ServerURL: httpServer.URL, TransportStrategy: tc.strategy, Headers: map[string]string{"Authorization": "Bearer test"}})
+			proxy := NewProxyTransport(Options{ServerURL: httpServer.URL, TransportStrategy: tc.strategy, Headers: map[string]string{"Authorization": "Bearer test"}})
 			session, err := proxy.connect(context.Background())
 			if err != nil {
 				t.Fatal(err)
@@ -137,23 +136,23 @@ func TestProxyTransport_Connect_HTTPAndSSE(t *testing.T) {
 
 func TestProxyTransport_NewServer_ForwardsTool(t *testing.T) {
 	ctx := context.Background()
-	upstream := mcp.NewServer(&mcp.Implementation{Name: "upstream", Version: "1"}, nil)
+	upstream := mcpInfraUsecases.NewService(nil).Adapter().NewServer("upstream", "1")
 	schema := map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}, "required": []string{"text"}}
-	upstream.AddTool(&mcp.Tool{Name: "echo", Description: "Echo", InputSchema: schema}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	upstream.AddTool(&mcpInfraUsecases.Tool{Name: "echo", Description: "Echo", InputSchema: schema}, func(ctx context.Context, req *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
 		var args struct {
 			Text string `json:"text"`
 		}
 		if err := json.Unmarshal(req.Params.Arguments, &args); err != nil {
 			return nil, err
 		}
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: args.Text}}, IsError: true}, nil
+		return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: args.Text}}, IsError: true}, nil
 	})
-	remote := connectTestServer(t, upstream)
+	remote := connectTestServer(t, ctx, upstream)
 	proxy, err := (&ProxyTransport{}).newServer(ctx, remote)
 	if err != nil {
 		t.Fatal(err)
 	}
-	local := connectTestServer(t, proxy)
+	local := connectTestServer(t, ctx, proxy)
 	listed, err := local.ListTools(ctx, nil)
 	if err != nil || len(listed.Tools) != 1 {
 		t.Fatalf("list tools: %v, %v", listed, err)
@@ -176,11 +175,11 @@ func TestProxyTransport_NewServer_ForwardsTool(t *testing.T) {
 	if !reflect.DeepEqual(actual, expected) {
 		t.Fatalf("schema: %s", encoded)
 	}
-	result, err := local.CallTool(ctx, &mcp.CallToolParams{Name: "echo", Arguments: map[string]any{"text": "hello"}})
+	result, err := local.CallTool(ctx, &mcpInfraUsecases.CallToolParams{Name: "echo", Arguments: map[string]any{"text": "hello"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	text, ok := result.Content[0].(*mcp.TextContent)
+	text, ok := result.Content[0].(*mcpInfraUsecases.TextContent)
 	if !ok || text.Text != "hello" || !result.IsError {
 		t.Fatalf("result: %#v", result)
 	}

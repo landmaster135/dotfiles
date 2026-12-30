@@ -6,6 +6,9 @@ import (
 )
 
 type Server = config.Server
+type Client = config.Client
+type ClientSession = config.ClientSession
+type Transport = config.Transport
 type Tool = config.Tool
 type ToolAnnotations = config.ToolAnnotations
 type ToolHandler = config.ToolHandler

@@ -11,19 +11,35 @@ import (
 	"syscall"
 
 	config "github.com/landmaster135/devbox/internal/mcp_remote/config"
-	transport "github.com/landmaster135/devbox/internal/mcp_remote/interface/transport"
+	"github.com/landmaster135/devbox/internal/mcp_remote/infrastructure/transport"
 )
+
+type Config = config.Config
+
+type ProxyTransport interface {
+	Start(context.Context) error
+	Stop() error
+	Wait() error
+}
 
 // ProxyService はMCPプロキシサービスを提供する
 type ProxyService struct {
 	logger         *log.Logger
-	proxyTransport *transport.ProxyTransport
+	newTransport   func(*Config) ProxyTransport
+	proxyTransport ProxyTransport
 }
 
 // NewProxyService は新しいProxyServiceを作成する
 func NewProxyService() *ProxyService {
 	return &ProxyService{
 		logger: log.New(os.Stderr, "[mcp-remote] ", log.LstdFlags),
+		newTransport: func(cfg *Config) ProxyTransport {
+			return transport.NewProxyTransport(transport.Options{
+				ServerURL:         cfg.ServerURL,
+				Headers:           cfg.Headers,
+				TransportStrategy: string(cfg.TransportStrategy),
+			})
+		},
 	}
 }
 
@@ -92,11 +108,16 @@ func (s *ProxyService) validateServerURL(cfg *config.Config) error {
 }
 
 // initializeProxy はプロキシを初期化する
-func (s *ProxyService) initializeProxy(ctx context.Context, cfg *config.Config) error {
+func (s *ProxyService) initializeProxy(ctx context.Context, cfg *Config) error {
 	s.logger.Printf("プロキシを初期化中...")
 
-	// プロキシトランスポートを作成
-	s.proxyTransport = transport.NewProxyTransport(cfg)
+	if s.newTransport == nil {
+		return fmt.Errorf("プロキシトランスポートの生成関数が指定されていません")
+	}
+	s.proxyTransport = s.newTransport(cfg)
+	if s.proxyTransport == nil {
+		return fmt.Errorf("プロキシトランスポートが指定されていません")
+	}
 
 	// プロキシを開始
 	if err := s.proxyTransport.Start(ctx); err != nil {

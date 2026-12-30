@@ -1,12 +1,31 @@
 package usecases
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
 	config "github.com/landmaster135/devbox/internal/mcp_remote/config"
 )
+
+type testProxyTransport struct{ started bool }
+
+func (t *testProxyTransport) Start(context.Context) error { t.started = true; return nil }
+func (*testProxyTransport) Stop() error                   { return nil }
+func (*testProxyTransport) Wait() error                   { return nil }
+
+func TestProxyService_InitializeProxyUsesConfig(t *testing.T) {
+	cfg := &config.Config{ServerURL: "https://example.com/mcp"}
+	transport := &testProxyTransport{}
+	service := NewProxyService()
+	service.newTransport = func(got *Config) ProxyTransport {
+		assert.Same(t, cfg, got)
+		return transport
+	}
+	assert.NoError(t, service.initializeProxy(context.Background(), cfg))
+	assert.True(t, transport.started)
+}
 
 // TestProxyService_NewProxyService は新しいProxyServiceの作成をテストする
 func TestProxyService_NewProxyService_Normal(t *testing.T) {
