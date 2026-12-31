@@ -5,9 +5,17 @@ import (
 	"strings"
 )
 
+func IsDockerfile(path string) bool {
+	name := filepath.Base(path)
+	return name == "Dockerfile" || strings.HasPrefix(name, "Dockerfile.")
+}
+
 func SkipReason(path string) string {
 	name := filepath.Base(path)
 	lower := strings.ToLower(name)
+	if IsDockerfile(path) {
+		return ""
+	}
 	for _, suffix := range []string{".lock", ".lockb", ".lock.json", ".lock.hcl"} {
 		if strings.HasSuffix(lower, suffix) {
 			return "lock file"
@@ -21,7 +29,7 @@ func SkipReason(path string) string {
 	if strings.HasPrefix(name, ".env") {
 		return ""
 	}
-	for _, fixed := range []string{"Dockerfile", "Containerfile", ".npmrc", ".yarnrc", ".gitconfig", ".netrc", "config", "credentials"} {
+	for _, fixed := range []string{"Containerfile", ".npmrc", ".yarnrc", ".gitconfig", ".netrc", "config", "credentials"} {
 		if name == fixed {
 			return ""
 		}

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/usecases/operations/config_filter"
 )
 
 var imageDigest = regexp.MustCompile(`(?i)@sha256:[a-f0-9]{64}$`)
@@ -18,7 +20,7 @@ func ImageDigestRanges(path, content string) (map[int][][2]int, error) {
 	name := filepath.Base(path)
 	ranges := make(map[int][][2]int)
 	lines := strings.Split(content, "\n")
-	if name == "Dockerfile" || name == "Containerfile" {
+	if config_filter.IsDockerfile(path) || name == "Containerfile" {
 		escape := byte('\\')
 		continued, instructionsStarted := false, false
 		for i, line := range lines {

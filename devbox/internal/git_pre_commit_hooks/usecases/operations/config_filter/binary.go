@@ -17,7 +17,7 @@ var binaryExt = map[string]bool{
 }
 
 func BinaryReason(path string, data []byte) string {
-	if binaryExt[strings.ToLower(filepath.Ext(path))] {
+	if !IsDockerfile(path) && binaryExt[strings.ToLower(filepath.Ext(path))] {
 		return "binary extension"
 	}
 	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {

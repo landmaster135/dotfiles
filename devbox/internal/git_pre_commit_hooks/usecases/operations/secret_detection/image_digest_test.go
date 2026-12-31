@@ -18,6 +18,8 @@ func TestImageDigestRanges(t *testing.T) {
 		{"docker-compose.prod.yml", "services:\n  app: {image: 'repo@sha256:" + hex + "'}\n", 1},
 		{"compose.yaml", "services: {app: {'image': 'repo@sha256:" + hex + "'}}\n", 1},
 		{"Dockerfile", "FROM --platform=linux/amd64 repo/name@sha256:" + hex + " AS build\n", 1},
+		{"Dockerfile.dev", "FROM repo@sha256:" + hex + "\n", 1},
+		{"Dockerfile.prod", "FROM repo@sha256:" + hex + "\n", 1},
 		{"Containerfile", "from repo@sha256:" + hex + "\n", 1},
 		{"compose.yml", "services:\n  app:\n    environment:\n      image: 'repo@sha256:" + hex + "'\n", 0},
 		{"compose.yaml", "# image: repo@sha256:" + hex + "\nservices: {}\n", 0},

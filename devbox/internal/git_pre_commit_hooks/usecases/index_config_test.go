@@ -111,7 +111,7 @@ func TestService_ComposeSymlink(t *testing.T) {
 func TestService_ConfigBothChecks(t *testing.T) {
 	secret := randomValue()
 	home := "/ho" + "me/private"
-	for _, name := range []string{"settings.json", "settings.yaml", "settings.toml", "app.config.ts"} {
+	for _, name := range []string{"settings.json", "settings.yaml", "settings.toml", "app.config.ts", "computers/game_dev_bevy_ubuntu/Dockerfile.dev", "Dockerfile.prod", "Dockerfile.png", "Dockerfile.lock"} {
 		t.Run(name, func(t *testing.T) {
 			idx := &trackingIndex{entries: []git.Entry{{Path: name}}, data: map[string][]byte{name: []byte("key: '" + secret + "'\npath: '" + home + "'")}}
 			var out, errOut bytes.Buffer
