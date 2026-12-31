@@ -1,0 +1,24 @@
+version: "3"
+
+tasks:
+  dv:ci:
+    desc: "Run devbox tests and builds"
+    cmds:
+      - task: dv:test:all:cov
+      - task: dv:build
+      - task: dv:build:mcp
+  dv:test:all:cov:
+    desc: "Run all devbox tests and confirm coverage"
+    dir: devbox
+    cmds:
+      - task test:all:cov
+  dv:build:
+    desc: "Build devbox"
+    dir: devbox
+    cmds:
+      - task build
+  dv:build:mcp:
+    desc: "Build devbox MCP tools"
+    dir: devbox
+    cmds:
+      - task build:mcp
