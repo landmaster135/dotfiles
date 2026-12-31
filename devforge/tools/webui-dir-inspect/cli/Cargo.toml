@@ -1,0 +1,11 @@
+[package]
+name = "webui-dir-inspect"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+webui-dir-inspect-core = { path = "../core" }
+forge-infra-fs = { path = "../../../shared/infra/fs" }
+forge-infra-json-file = { path = "../../../shared/infra/json-file" }
+serde_json = "1"
