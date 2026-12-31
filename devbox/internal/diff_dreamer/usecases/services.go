@@ -109,6 +109,10 @@ func openBrowser(url string) error {
 
 // openHTMLPage はHTMLファイルを作成してブラウザで開きます
 func openHTMLPage(html, filePath string) error {
+	return openHTMLPageWithBrowser(html, filePath, openBrowser)
+}
+
+func openHTMLPageWithBrowser(html, filePath string, open func(string) error) error {
 	htmlFile, err := os.Create(filePath)
 	if err != nil {
 		return fmt.Errorf("HTMLファイルの作成に失敗しました: %v", err)
@@ -133,8 +137,8 @@ func openHTMLPage(html, filePath string) error {
 	fmt.Fprintf(os.Stdout, "開こうとしているURL: %s\n", fileURL)
 
 	// ブラウザを開く
-	if err := openBrowser(fileURL); err != nil {
-		return fmt.Errorf("ブラウザの起動に失敗しました: %v", err)
+	if err := open(fileURL); err != nil {
+		return fmt.Errorf("ブラウザの起動に失敗しました: %w", err)
 	}
 
 	return nil
@@ -142,13 +146,17 @@ func openHTMLPage(html, filePath string) error {
 
 // ProcessDiffDreamer はdiff-dreamerの全処理を統合して実行します
 func ProcessDiffDreamer(leftFile, rightFile, outputFile, indexHTML, styleCSS, scriptJS string) error {
+	return processDiffDreamer(leftFile, rightFile, outputFile, indexHTML, styleCSS, scriptJS, readTextFile, openHTMLPage)
+}
+
+func processDiffDreamer(leftFile, rightFile, outputFile, indexHTML, styleCSS, scriptJS string, read func(string) (string, error), openPage func(string, string) error) error {
 	// 1. 左右のファイルからテキストを読み込み
-	leftText, err := readTextFile(leftFile)
+	leftText, err := read(leftFile)
 	if err != nil {
 		return fmt.Errorf("左側ファイルの読み取りエラー: %w", err)
 	}
 
-	rightText, err := readTextFile(rightFile)
+	rightText, err := read(rightFile)
 	if err != nil {
 		return fmt.Errorf("右側ファイルの読み取りエラー: %w", err)
 	}
@@ -176,7 +184,7 @@ func ProcessDiffDreamer(leftFile, rightFile, outputFile, indexHTML, styleCSS, sc
 	}
 
 	// 6. HTMLファイルを作成してブラウザで開く
-	err = openHTMLPage(html, outputFile)
+	err = openPage(html, outputFile)
 	if err != nil {
 		return fmt.Errorf("HTMLページの作成と表示に失敗しました: %w", err)
 	}
