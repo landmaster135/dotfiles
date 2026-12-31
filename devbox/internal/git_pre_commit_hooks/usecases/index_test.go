@@ -56,12 +56,11 @@ func TestService_Run_IndexFailure(t *testing.T) {
 }
 
 func TestService_Run_Symlink(t *testing.T) {
-	path := "/ho" + "me/private"
-	idx := fakeIndex{entries: []git.Entry{{Path: "image.json", Mode: "120000"}}, contents: map[string][]byte{"image.json": []byte(path)}}
+	idx := fakeIndex{entries: []git.Entry{{Path: "image.json", Mode: "120000"}, {Path: "package-lock.json", Mode: "120000"}, {Path: "photo.png", Mode: "120000"}, {Path: "config.json"}}, contents: map[string][]byte{"config.json": []byte(randomValue())}}
 	var out, errOut bytes.Buffer
 	service := Service{Index: idx, Out: &out, Err: &errOut}
-	if service.Run() != 1 || !strings.Contains(out.String(), path) {
-		t.Fatal(out.String())
+	if service.Run() != 1 || !strings.Contains(out.String(), "Checked: 4, skipped: 0, findings: 4, errors: 0") || !strings.Contains(out.String(), "\"package-lock.json\": symbolic link") || !strings.Contains(out.String(), "Remove symbolic links") || !strings.Contains(out.String(), "Remove secrets") || errOut.Len() != 0 {
+		t.Fatal(out.String(), errOut.String())
 	}
 }
 

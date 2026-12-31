@@ -204,7 +204,7 @@ func TestCLI_LinkAndModule(t *testing.T) {
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	exit, ok := err.(*exec.ExitError)
-	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), target) || !strings.Contains(string(out), "module\": submodule") || !strings.Contains(string(out), "COMMIT BLOCKED") {
+	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), "\"image.json\": symbolic link") || !strings.Contains(string(out), "module\": submodule") || !strings.Contains(string(out), "COMMIT BLOCKED") {
 		t.Fatalf("%v %s", err, out)
 	}
 }
@@ -573,8 +573,8 @@ func TestCLI_ComposeSymlink(t *testing.T) {
 		target, want string
 		code         int
 	}{
-		{"foo: [", "COMMIT ALLOWED", 0},
-		{"/ho" + "me/private", "forbidden home path", 1},
+		{"foo: [", "symbolic link", 1},
+		{"/ho" + "me/private", "symbolic link", 1},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			dir := t.TempDir()
@@ -650,9 +650,75 @@ func TestCLI_ConfigRenameAndTypeChange(t *testing.T) {
 	cmd.Dir = dir
 	out, err = cmd.CombinedOutput()
 	exit, ok = err.(*exec.ExitError)
-	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), target) || !strings.Contains(string(out), "COMMIT BLOCKED") {
+	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), "\"new.json\": symbolic link") || !strings.Contains(string(out), "COMMIT BLOCKED") {
 		t.Fatalf("%v %s", err, out)
 	}
+}
+
+func TestCLI_SymlinkIndexTransitions(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	check := func(want int, text string) {
+		t.Helper()
+		cmd := exec.Command(binary, "--verbose")
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		code := 0
+		if err != nil {
+			if exit, ok := err.(*exec.ExitError); ok {
+				code = exit.ExitCode()
+			} else {
+				t.Fatal(err)
+			}
+		}
+		if code != want || !strings.Contains(string(out), text) {
+			t.Fatalf("code=%d output=%s", code, out)
+		}
+	}
+	git("init", "-q")
+	git("config", "user.email", "test@example.invalid")
+	git("config", "user.name", "test")
+	name := "space\tline\n.lock"
+	path := filepath.Join(dir, name)
+	if err := os.Symlink("missing", path); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "--", name)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("safe"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(1, strconv.Quote(name)+": symbolic link")
+	git("commit", "-qm", "link")
+	check(0, "COMMIT ALLOWED")
+	git("add", "--", name)
+	check(0, "COMMIT ALLOWED")
+	git("commit", "-qm", "regular")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing", path); err != nil {
+		t.Fatal(err)
+	}
+	check(0, "COMMIT ALLOWED")
+	git("add", "--", name)
+	check(1, strconv.Quote(name)+": symbolic link")
+	git("commit", "-qm", "link again")
+	git("mv", "--", name, "renamed.png")
+	check(1, "\"renamed.png\": symbolic link")
+	git("reset", "--hard", "-q", "HEAD")
+	git("rm", "-q", "--", name)
+	check(0, "COMMIT ALLOWED")
 }
 
 func TestProcess_Self(t *testing.T) {

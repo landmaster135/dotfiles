@@ -1,9 +1,10 @@
 # Git pre-commit hooks
-Git の pre-commit フックとして、コミット対象の設定ファイルからシークレット候補と禁止ホームパスを検出するツールです。問題の検出時や検査に失敗した場合は、コミットを拒否します。
+Git の pre-commit フックとして、ステージ済みシンボリックリンク、設定ファイル内のシークレット候補と禁止ホームパスを検出するツールです。問題の検出時や検査に失敗した場合は、コミットを拒否します。
 
 ## 概要
 - **シークレット検知**: 設定ファイルからシークレット候補を検出します。
 - **ホームパス検知**: 設定ファイル内の禁止ホームパスを検出します。
+- **シンボリックリンク拒否**: ステージ済みの追加・変更後のリンクを、リンク先やファイル名にかかわらず拒否します。削除や差分のない既存リンクは対象外です。
 - **検査対象**: Git インデックスにステージされた内容です。作業ツリーにある未ステージの変更は検査しません。
 
 ## インストール
@@ -57,7 +58,7 @@ Linux 向けバイナリをビルドした後、`devbox` ディレクトリか�
 ## 出力例と終了コード
 問題がない場合:
 ```text
-🔍 Checking staged files for secrets and forbidden home paths...
+🔍 Checking staged files for symbolic links, secrets and forbidden home paths...
 
 📊 Summary: Checked: 1, skipped: 0, findings: 0, errors: 0
 
@@ -66,7 +67,7 @@ Linux 向けバイナリをビルドした後、`devbox` ディレクトリか�
 
 シークレット候補を検出した場合の表示形式:
 ```text
-🔍 Checking staged files for secrets and forbidden home paths...
+🔍 Checking staged files for symbolic links, secrets and forbidden home paths...
 ❌ "config.json":1:1: high entropy: ABC*********************
 
 📊 Summary: Checked: 1, skipped: 0, findings: 1, errors: 0
@@ -79,9 +80,23 @@ Linux 向けバイナリをビルドした後、`devbox` ディレクトリか�
 🚫 FINAL RESULT: COMMIT BLOCKED
 ```
 
-ホームパスを検出した場合も、ファイル・行・列とパスを表示して `COMMIT BLOCKED` を返します。読み込み失敗は標準エラー出力に表示し、`errors` 件数に加えます。
+シンボリックリンクを検出した場合の表示形式:
+```text
+❌ "link": symbolic link is not allowed
+
+📊 Summary: Checked: 1, skipped: 0, findings: 1, errors: 0
+
+❌ COMMIT BLOCKED: Issues detected!
+
+💡 Suggestions:
+  • Remove symbolic links from the index or replace them with regular files and stage them again.
+
+🚫 FINAL RESULT: COMMIT BLOCKED
+```
+
+リンクはインデックスから除去するか通常ファイルに置き換えて再ステージしてください。ホームパスを検出した場合も、ファイル・行・列とパスを表示して `COMMIT BLOCKED` を返します。読み込み失敗は標準エラー出力に表示し、`errors` 件数に加えます。
 - **終了コード 0**: 検出・検査エラーなし、またはヘルプ・バージョン表示。
-- **終了コード 1**: シークレット候補または禁止ホームパスの検出、Git やファイルの検査エラー、無効な引数。
+- **終了コード 1**: シンボリックリンク、シークレット候補または禁止ホームパスの検出、Git やファイルの検査エラー、無効な引数。
 
 ## アーキテクチャとカスタマイズ
 - `./cmd/cli/git-pre-commit-hooks/main.go`: CLI の引数解析と実行。
@@ -111,6 +126,7 @@ go tool cover -html=coverage.out -o coverage.html
 - **詳細を確認したい**: `--verbose` を指定してください。
 
 ## 更新履歴
+- **未リリース**: ステージ済みの追加・変更後のシンボリックリンクを拒否。
 - **v2.0.0**: 形式に依存しないテキスト検査とステージ済み内容の読み込みに変更。検査エラーを失敗として扱います。
 - **v1.1.0**: ホームパス検知とバイナリの除外を追加。
 - **v1.0.0**: JSON 設定ファイルのシークレット検知を追加。

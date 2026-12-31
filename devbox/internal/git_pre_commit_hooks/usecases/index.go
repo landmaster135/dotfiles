@@ -33,10 +33,20 @@ func (s *Service) Run() int {
 		fmt.Fprintf(s.Err, "❌ Index error: %v\n\n🚫 FINAL RESULT: COMMIT BLOCKED\n", err)
 		return 1
 	}
-	fmt.Fprintln(s.Out, "🔍 Checking staged files for secrets and forbidden home paths...")
+	fmt.Fprintln(s.Out, "🔍 Checking staged files for symbolic links, secrets and forbidden home paths...")
 	checked, skipped, failed, detected := 0, 0, 0, 0
-	secretCount, pathCount := 0, 0
+	secretCount, pathCount, symlinkCount := 0, 0, 0
 	for _, entry := range entries {
+		if entry.Mode == "120000" {
+			checked++
+			detected++
+			symlinkCount++
+			if s.Verbose {
+				fmt.Fprintf(s.Out, "CHECK %q\n", entry.Path)
+			}
+			fmt.Fprintf(s.Out, "❌ %q: symbolic link is not allowed\n", entry.Path)
+			continue
+		}
 		if entry.Mode == "160000" {
 			skipped++
 			fmt.Fprintf(s.Out, "ℹ️  SKIP %q: submodule\n", entry.Path)
@@ -53,20 +63,13 @@ func (s *Service) Run() int {
 			fmt.Fprintf(s.Err, "❌ ERROR %q: %v\n", entry.Path, err)
 			continue
 		}
-		classificationPath := entry.Path
-		if entry.Mode == "120000" {
-			classificationPath = ""
-		}
-		if reason := config_filter.BinaryReason(classificationPath, data); reason != "" {
+		if reason := config_filter.BinaryReason(entry.Path, data); reason != "" {
 			skipped++
 			fmt.Fprintf(s.Out, "ℹ️  SKIP %q: %s\n", entry.Path, reason)
 			continue
 		}
 		var secrets, paths []common.Finding
-		if entry.Mode == "120000" {
-			secrets = secret_detection.Scan(string(data))
-			paths = home_paths.Scan(string(data))
-		} else if strings.HasPrefix(filepath.Base(entry.Path), ".env") {
+		if strings.HasPrefix(filepath.Base(entry.Path), ".env") {
 			values, err := env_values.Parse(string(data))
 			if err != nil {
 				failed++
@@ -116,7 +119,7 @@ func (s *Service) Run() int {
 	fmt.Fprintf(s.Out, "\n📊 Summary: Checked: %d, skipped: %d, findings: %d, errors: %d\n", checked, skipped, detected, failed)
 	if detected > 0 || failed > 0 {
 		fmt.Fprintln(s.Out, "\n❌ COMMIT BLOCKED: Issues detected!")
-		if secretCount > 0 || pathCount > 0 || failed > 0 {
+		if secretCount > 0 || pathCount > 0 || symlinkCount > 0 || failed > 0 {
 			fmt.Fprintln(s.Out, "\n💡 Suggestions:")
 		}
 		if secretCount > 0 {
@@ -124,6 +127,9 @@ func (s *Service) Run() int {
 		}
 		if pathCount > 0 {
 			fmt.Fprintln(s.Out, "  • Replace forbidden home paths with relative paths, $HOME, or ~.")
+		}
+		if symlinkCount > 0 {
+			fmt.Fprintln(s.Out, "  • Remove symbolic links from the index or replace them with regular files and stage them again.")
 		}
 		if failed > 0 {
 			fmt.Fprintln(s.Out, "  • Resolve the reported read errors and run the check again.")
