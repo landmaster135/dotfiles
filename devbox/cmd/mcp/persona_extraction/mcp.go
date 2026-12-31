@@ -2,58 +2,58 @@ package persona_extraction
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 	"github.com/landmaster135/devbox/internal/persona_extraction/domain"
-	usecases "github.com/landmaster135/devbox/internal/persona_extraction/usecases"
+	"github.com/landmaster135/devbox/internal/persona_extraction/usecases"
 )
 
-const toolVersion = "0.1.0"
+var mcpInfra = mcpInfraUsecases.NewService(nil).Adapter()
 
-func handlePersonaExtraction(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	svc := usecases.NewPersonaService()
-	result, err := svc.HandleExtraction(request.GetArguments())
+func handlePersonaExtraction(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	var args map[string]any
+	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
+		return nil, err
+	}
+	result, err := usecases.NewPersonaService().HandleExtraction(args)
 	if err != nil {
 		return nil, err
 	}
-	return mcp.NewToolResultText(result), nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: result}}}, nil
 }
 
-func createPersonaTool() mcp.Tool {
-	return mcp.NewTool(
+func createPersonaTool() *mcpInfraUsecases.Tool {
+	t := mcpInfra.NewTool(
 		"extract_personas",
-		mcp.WithDescription("キャラクターごとのペルソナ情報を構造化し、要約を生成します"),
-		mcp.WithString(
-			"context",
-			mcp.Description("シナリオや作品の背景メモ"),
-		),
-		mcp.WithArray(
-			"characters",
-			mcp.Required(),
-			mcp.Description("1人以上のキャラクター設定を含む配列"),
-			mcp.Items(domain.PersonaJSONSchema()),
-		),
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithIdempotentHintAnnotation(true),
+		"キャラクターごとのペルソナ情報を構造化し、要約を生成します",
+		mcpInfraUsecases.Property{
+			Name:        "context",
+			Type:        "string",
+			Description: "シナリオや作品の背景メモ",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "characters",
+			Type:        "array",
+			Required:    true,
+			Description: "1人以上のキャラクター設定を含む配列",
+			Items:       domain.PersonaJSONSchema(),
+		},
 	)
+	t.Annotations = &mcpInfraUsecases.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
+	return t
 }
 
 func BuildPersonaExtractionServer() {
-	s := server.NewMCPServer(
-		"Persona Extraction",
-		toolVersion,
-		server.WithResourceCapabilities(false, false),
-		server.WithPromptCapabilities(false),
-		server.WithLogging(),
-	)
-
-	s.AddTool(createPersonaTool(), handlePersonaExtraction)
-
-	if err := server.ServeStdio(s); err != nil {
+	s := mcpInfra.NewServer("Persona Extraction", "0.1.0")
+	err := mcpInfra.AddTool(s, createPersonaTool(), handlePersonaExtraction)
+	if err == nil {
+		err = mcpInfra.Run(context.Background(), s)
+	}
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "persona extraction server error: %v\n", err)
+		os.Exit(1)
 	}
 }

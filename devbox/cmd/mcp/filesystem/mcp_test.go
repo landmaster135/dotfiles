@@ -2,13 +2,13 @@ package filesystem
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // #==============================================================#
@@ -16,24 +16,17 @@ import (
 // #==============================================================#
 
 // createCallToolRequest はテスト用のCallToolRequestを作成します
-func createCallToolRequest(name string, arguments map[string]interface{}) mcp.CallToolRequest {
-	return mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      name,
-			Arguments: arguments,
-		},
-	}
+func createCallToolRequest(name string, arguments map[string]interface{}) *mcpInfraUsecases.CallToolRequest {
+	raw, _ := json.Marshal(arguments)
+	return &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: name, Arguments: raw}}
 }
 
 // getTextFromResult は結果からテキストを取得するヘルパー関数です
-func getTextFromResult(result *mcp.CallToolResult) string {
+func getTextFromResult(result *mcpInfraUsecases.CallToolResult) string {
 	if result == nil || len(result.Content) == 0 {
 		return ""
 	}
-	if textContent, ok := result.Content[0].(mcp.TextContent); ok {
+	if textContent, ok := result.Content[0].(*mcpInfraUsecases.TextContent); ok {
 		return textContent.Text
 	}
 	return ""
@@ -611,7 +604,7 @@ func TestHandleListAllowedDirectories_Normal(t *testing.T) {
 // TestAddPromptIntoServer_Normal は正常系のテストです
 func TestAddPromptIntoServer_Normal(t *testing.T) {
 	// Arrange
-	s := server.NewMCPServer(
+	s := mcpInfra.NewServer(
 		"Test Server",
 		"1.0.0",
 	)
@@ -643,7 +636,7 @@ func TestBuildFileSystemServer(t *testing.T) {
 func TestHandlers_ErrorHandling(t *testing.T) {
 	testCases := []struct {
 		name    string
-		handler func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
+		handler func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)
 		params  map[string]interface{}
 	}{
 		{
@@ -843,7 +836,7 @@ func TestHandleCreateDirectory_NestedPath(t *testing.T) {
 func TestParameterValidation(t *testing.T) {
 	testCases := []struct {
 		name    string
-		handler func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
+		handler func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)
 		params  map[string]interface{}
 		wantErr bool
 	}{
@@ -915,7 +908,7 @@ func TestParameterValidation_WithValidPaths(t *testing.T) {
 
 	testCases := []struct {
 		name    string
-		handler func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
+		handler func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)
 		params  map[string]interface{}
 		wantErr bool
 	}{

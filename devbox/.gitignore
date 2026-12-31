@@ -94,6 +94,7 @@ lib/personal/*
 
 ### agents ###
 .codex
+**/codex
 agent-work/*
 !agent-work/.gitkeep
 

@@ -1,0 +1,35 @@
+### agents ###
+.agents/tmp/*
+!.agents/tmp/.gitkeep
+.agents/cache/*
+!.agents/cache/.gitkeep
+.local-config/
+.mastra/
+# .codex
+
+### Editor ###
+# VSCode
+.vscode-test
+.vscode/*
+!.vscode/extensions.json
+# jetbrains setting folder
+.idea/
+
+### common ###
+tmp/
+.tmp/
+bin/
+
+### macOS ###
+.DS_Store
+
+### Env ###
+.env
+.env.*
+!.env.example
+!.env.test
+env.yml
+secrets
+
+### Rust ###
+/target/

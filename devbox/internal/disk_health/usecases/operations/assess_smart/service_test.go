@@ -8,6 +8,7 @@ import (
 
 	"github.com/landmaster135/devbox/internal/disk_health/domain"
 	"github.com/landmaster135/devbox/internal/disk_health/infrastructures/filesystem"
+	"github.com/landmaster135/devbox/internal/disk_health/usecases/operations/assess_smart/sata"
 )
 
 const healthySmartLog = `Device Model:     ST5000LM000-2AN170
@@ -46,7 +47,7 @@ ID# ATTRIBUTE_NAME          FLAG     VALUE WORST THRESH TYPE      UPDATED  WHEN_
 `
 
 func TestService_ParseSmartReport_Normal(t *testing.T) {
-	service := NewService(nil)
+	service := sata.NewService()
 
 	report, err := service.ParseSmartReport(healthySmartLog)
 	if err != nil {
@@ -63,7 +64,7 @@ func TestService_ParseSmartReport_Normal(t *testing.T) {
 }
 
 func TestService_ParseSmartReport_EmptyContent(t *testing.T) {
-	service := NewService(nil)
+	service := sata.NewService()
 
 	_, err := service.ParseSmartReport("")
 	if err == nil {
@@ -72,7 +73,7 @@ func TestService_ParseSmartReport_EmptyContent(t *testing.T) {
 }
 
 func TestService_AssessReport_Critical_Normal(t *testing.T) {
-	service := NewService(nil)
+	service := sata.NewService()
 	report, err := service.ParseSmartReport(criticalSmartLog)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -88,7 +89,7 @@ func TestService_AssessReport_Critical_Normal(t *testing.T) {
 }
 
 func TestService_AssessReport_WarningBranches_Normal(t *testing.T) {
-	service := NewService(nil)
+	service := sata.NewService()
 	report, err := service.ParseSmartReport(strings.Replace(healthySmartLog, "199 UDMA_CRC_Error_Count    0x003e   200   200   000    Old_age   Always       -       0", "199 UDMA_CRC_Error_Count    0x003e   200   200   000    Old_age   Always       -       7", 1))
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -101,7 +102,7 @@ func TestService_AssessReport_WarningBranches_Normal(t *testing.T) {
 }
 
 func TestService_AssessReport_UnknownMissingAttributes_Normal(t *testing.T) {
-	service := NewService(nil)
+	service := sata.NewService()
 	report, err := service.ParseSmartReport("SMART overall-health self-assessment test result: PASSED\n")
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -115,11 +116,11 @@ func TestService_AssessReport_UnknownMissingAttributes_Normal(t *testing.T) {
 
 func TestService_FormatText_WithVerboseAttributes_Normal(t *testing.T) {
 	service := NewService(nil)
-	report, err := service.ParseSmartReport(healthySmartLog)
+	report, err := sata.NewService().ParseSmartReport(healthySmartLog)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
-	assessment := service.AssessReport(report)
+	assessment := sata.NewService().AssessReport(report)
 
 	result := service.FormatText(assessment, true)
 	expectedFragments := []string{
@@ -137,11 +138,11 @@ func TestService_FormatText_WithVerboseAttributes_Normal(t *testing.T) {
 
 func TestService_FormatJSON_OmitsAttributesWhenNonVerbose_Normal(t *testing.T) {
 	service := NewService(nil)
-	report, err := service.ParseSmartReport(healthySmartLog)
+	report, err := sata.NewService().ParseSmartReport(healthySmartLog)
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
-	assessment := service.AssessReport(report)
+	assessment := sata.NewService().AssessReport(report)
 
 	result, err := service.FormatJSON(assessment, false)
 	if err != nil {
@@ -224,5 +225,35 @@ func assertInt64Pointer(t *testing.T, actual *int64, expected int64) {
 	}
 	if *actual != expected {
 		t.Fatalf("expected %d, got %d", expected, *actual)
+	}
+}
+
+func TestService_Execute_NVMeAndAmbiguousFormats(t *testing.T) {
+	nvmeLog := `Model Number: Example NVMe
+SMART overall-health self-assessment test result: PASSED
+SMART/Health Information (NVMe Log 0x02, NSID 0xffffffff)
+Critical Warning: 0x00
+Temperature: 40 Celsius
+Available Spare: 100%
+Available Spare Threshold: 10%
+Percentage Used: 7%
+Media and Data Integrity Errors: 0
+`
+	for _, tc := range []struct {
+		name, input, expected string
+		json, verbose         bool
+	}{
+		{"nvme text", nvmeLog, "percentage_used: 7", false, true},
+		{"nvme json", nvmeLog, `"status": "healthy"`, true, true},
+		{"unknown", "unrecognized report", "status: unknown", false, false},
+		{"mixed", nvmeLog + healthySmartLog, "status: unknown", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := NewService(&filesystem.MockRepository{ReadFileFunc: func(string) ([]byte, error) { return []byte(tc.input), nil }})
+			out, err := service.Execute("smart.log", tc.json, tc.verbose)
+			if err != nil || !strings.Contains(out, tc.expected) {
+				t.Fatalf("output %q error %v", out, err)
+			}
+		})
 	}
 }

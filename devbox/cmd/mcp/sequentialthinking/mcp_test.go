@@ -2,12 +2,17 @@ package sequentialthinking
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
+
+func createRequest(args map[string]interface{}) *mcpInfraUsecases.CallToolRequest {
+	raw, _ := json.Marshal(args)
+	return &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: "sequentialthinking", Arguments: raw}}
+}
 
 // #==============================================================#
 // ##          Mock Implementations                              ##
@@ -31,7 +36,7 @@ func (m *MockSequentialThinkingService) HandleSequentialThinking(args map[string
 
 // TestSequentialThinkingMCP はSequentialThinkingMCPのテストクラスです
 type TestSequentialThinkingMCP struct {
-	server      *server.MCPServer
+	server      *mcpInfraUsecases.Server
 	mockService *MockSequentialThinkingService
 }
 
@@ -56,15 +61,7 @@ func TestHandleSequentialThinking_Normal(t *testing.T) {
 		"totalThoughts":     float64(3),
 		"nextThoughtNeeded": true,
 	}
-	request := mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      "sequentialthinking",
-			Arguments: args,
-		},
-	}
+	request := createRequest(args)
 
 	// Act
 	result, err := handleSequentialThinking(ctx, request)
@@ -89,7 +86,7 @@ func TestHandleSequentialThinking_Normal(t *testing.T) {
 
 	// JSONレスポンスの基本構造を確認
 	content := result.Content[0]
-	if textContent, ok := content.(mcp.TextContent); ok {
+	if textContent, ok := content.(*mcpInfraUsecases.TextContent); ok {
 		if textContent.Text == "" {
 			t.Error("handleSequentialThinking() returned empty text content")
 		}
@@ -150,15 +147,7 @@ func TestHandleSequentialThinking_InvalidArgs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			request := mcp.CallToolRequest{
-				Request: mcp.Request{
-					Method: "tools/call",
-				},
-				Params: mcp.CallToolParams{
-					Name:      "sequentialthinking",
-					Arguments: tt.args,
-				},
-			}
+			request := createRequest(tt.args)
 
 			// Act
 			result, err := handleSequentialThinking(ctx, request)
@@ -195,15 +184,7 @@ func TestHandleSequentialThinking_WithOptionalFields(t *testing.T) {
 		"branchId":          "branch-1",
 		"needsMoreThoughts": true,
 	}
-	request := mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      "sequentialthinking",
-			Arguments: args,
-		},
-	}
+	request := createRequest(args)
 
 	// Act
 	result, err := handleSequentialThinking(ctx, request)
@@ -230,10 +211,9 @@ func TestHandleSequentialThinking_WithOptionalFields(t *testing.T) {
 // TestAddPromptIntoServer_Normal はaddPromptIntoServerの正常系をテストします
 func TestAddPromptIntoServer_Normal(t *testing.T) {
 	// Arrange
-	s := server.NewMCPServer(
+	s := mcpInfra.NewServer(
 		"Test Server",
 		"1.0.0",
-		server.WithPromptCapabilities(true),
 	)
 
 	// Act
@@ -254,10 +234,9 @@ func TestAddPromptIntoServer_Normal(t *testing.T) {
 // TestAddPromptIntoServer_PromptHandler はプロンプトハンドラーの動作をテストします
 func TestAddPromptIntoServer_PromptHandler(t *testing.T) {
 	// Arrange
-	s := server.NewMCPServer(
+	s := mcpInfra.NewServer(
 		"Test Server",
 		"1.0.0",
-		server.WithPromptCapabilities(true),
 	)
 	s = addPromptIntoServer(s)
 
@@ -275,7 +254,10 @@ func TestAddPromptIntoServer_PromptHandler(t *testing.T) {
 // TestCreateSequentialThinkingServer_Normal はcreateSequentialThinkingServerの正常系をテストします
 func TestCreateSequentialThinkingServer_Normal(t *testing.T) {
 	// Act
-	server := createSequentialThinkingServer()
+	server, err := createSequentialThinkingServer()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Assert
 	if server == nil {
@@ -289,7 +271,10 @@ func TestCreateSequentialThinkingServer_Normal(t *testing.T) {
 // TestCreateSequentialThinkingServer_ServerConfiguration はサーバー設定をテストします
 func TestCreateSequentialThinkingServer_ServerConfiguration(t *testing.T) {
 	// Act
-	server := createSequentialThinkingServer()
+	server, err := createSequentialThinkingServer()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Assert
 	if server == nil {
@@ -307,13 +292,16 @@ func TestCreateSequentialThinkingServer_ServerConfiguration(t *testing.T) {
 
 // TestBuildSequentialThinkingServer_ServerCreation はBuildSequentialThinkingServerのサーバー作成をテストします
 func TestBuildSequentialThinkingServer_ServerCreation(t *testing.T) {
-	// BuildSequentialThinkingServer は server.ServeStdio を呼び出すため、
+	// BuildSequentialThinkingServer は mcpInfra.ServeStdio を呼び出すため、
 	// 直接テストすることは困難です。
 	// 代わりに、createSequentialThinkingServer が正常に動作することで
 	// 間接的にテストします。
 
 	// Act
-	server := createSequentialThinkingServer()
+	server, err := createSequentialThinkingServer()
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Assert
 	if server == nil {
@@ -335,15 +323,7 @@ func TestSequentialThinkingMCP_Integration_ToolCall(t *testing.T) {
 		"totalThoughts":     float64(2),
 		"nextThoughtNeeded": true,
 	}
-	request := mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      "sequentialthinking",
-			Arguments: args,
-		},
-	}
+	request := createRequest(args)
 
 	// Act
 	result, err := handleSequentialThinking(ctx, request)
@@ -363,7 +343,7 @@ func TestSequentialThinkingMCP_Integration_ToolCall(t *testing.T) {
 	}
 
 	// テキストコンテンツの確認
-	if textContent, ok := result.Content[0].(mcp.TextContent); ok {
+	if textContent, ok := result.Content[0].(*mcpInfraUsecases.TextContent); ok {
 		if textContent.Text == "" {
 			t.Error("Integration test returned empty text")
 		}
@@ -428,15 +408,7 @@ func TestSequentialThinkingMCP_Integration_MultipleRequests(t *testing.T) {
 	// Act & Assert
 	for _, req := range requests {
 		t.Run(req.name, func(t *testing.T) {
-			request := mcp.CallToolRequest{
-				Request: mcp.Request{
-					Method: "tools/call",
-				},
-				Params: mcp.CallToolParams{
-					Name:      "sequentialthinking",
-					Arguments: req.args,
-				},
-			}
+			request := createRequest(req.args)
 
 			result, err := handleSequentialThinking(ctx, request)
 
@@ -470,15 +442,7 @@ func TestHandleSequentialThinking_ServiceError(t *testing.T) {
 	args := map[string]interface{}{
 		"thought": nil, // nilを渡してサービスエラーを発生させる
 	}
-	request := mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      "sequentialthinking",
-			Arguments: args,
-		},
-	}
+	request := createRequest(args)
 
 	// Act
 	result, err := handleSequentialThinking(ctx, request)
@@ -507,15 +471,7 @@ func TestHandleSequentialThinking_EmptyArgs(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	args := map[string]interface{}{}
-	request := mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      "sequentialthinking",
-			Arguments: args,
-		},
-	}
+	request := createRequest(args)
 
 	// Act
 	result, err := handleSequentialThinking(ctx, request)
@@ -534,15 +490,7 @@ func TestHandleSequentialThinking_EmptyArgs(t *testing.T) {
 func TestHandleSequentialThinking_NilArgs(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	request := mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      "sequentialthinking",
-			Arguments: nil,
-		},
-	}
+	request := createRequest(nil)
 
 	// Act
 	result, err := handleSequentialThinking(ctx, request)
@@ -606,15 +554,7 @@ func TestHandleSequentialThinking_BoundaryValues(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			request := mcp.CallToolRequest{
-				Request: mcp.Request{
-					Method: "tools/call",
-				},
-				Params: mcp.CallToolParams{
-					Name:      "sequentialthinking",
-					Arguments: tt.args,
-				},
-			}
+			request := createRequest(tt.args)
 
 			// Act
 			result, err := handleSequentialThinking(ctx, request)
@@ -649,15 +589,7 @@ func TestHandleSequentialThinking_Performance(t *testing.T) {
 		"totalThoughts":     float64(1),
 		"nextThoughtNeeded": false,
 	}
-	request := mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      "sequentialthinking",
-			Arguments: args,
-		},
-	}
+	request := createRequest(args)
 
 	// Act - 複数回実行して性能を確認
 	const iterations = 100

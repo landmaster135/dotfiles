@@ -45,7 +45,7 @@
 | file-line-deduper                           | ✅  | ❌️  | ❌️  | ❌️ |
 | file-maneuver                               | ✅  | ❌️  | ❌️  | ❌️ |
 | filesystem                                  | ✅  | ✅  | ❌️  | ❌️ |
-| forgejo                                     | ✅  | ❌️  | ❌️  | ❌️ |
+| forgejo                                     | ✅  | ✅  | ❌️  | ❌️ |
 | gcloud-genset-ai                            | ✅  | ❌️  | ❌️  | ❌️ |
 | gcloud-genset-billing                       | ✅  | ❌️  | ❌️  | ❌️ |
 | gcloud-genset-cloudsql                      | ✅  | ❌️  | ❌️  | ❌️ |
@@ -94,7 +94,7 @@
 | kana-converter                              | ✅  | ❌️  | ❌️  | ❌️ |
 | machine-info                                | ✅  | ❌️  | ❌️  | ❌️ |
 | markdown-crafter                            | ✅  | ❌️  | ❌️  | ❌️ |
-| mcp-infra-mark3labs                         | ✅  | ❌️  | ❌️  | ❌️ |
+| mcp-infra-official                          | ✅  | ❌️  | ❌️  | ❌️ |
 | mcp-remote                                  | ✅  | ❌️  | ❌️  | ❌️ |
 | memory                                      | ✅  | ❌️  | ❌️  | ❌️ |
 | memos                                       | ✅  | ❌️  | ❌️  | ❌️ |

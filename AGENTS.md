@@ -20,7 +20,7 @@
 ```text
 タスクに着手したい
 ├─ devbox 関連の情報を確認したい → devbox/AGENTS.md
-└─ タスクの指示書を確認したい → `.agents/tmp/instructions.md`
+└─ タスクの指示書を確認したい → `agent-work/tmp/instructions.md`
 ```
 
 ### 「プロジェクトの状況を確認したい」

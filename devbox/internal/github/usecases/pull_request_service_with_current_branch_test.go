@@ -44,7 +44,7 @@ func TestHandleToCreatePullRequestWithCurrentBranch(t *testing.T) {
 			repo:              "test_repo",
 			title:             "Test Pull Request",
 			base:              "main",
-			body:              "This is a test pull request",
+			body:              "## Summary\n<!-- guide -->\nThis is a test pull request\n\n## Empty",
 			draft:             false,
 			repoPath:          "/home/user/test_repo",
 			mockCurrentBranch: "feature/test-branch",
@@ -103,6 +103,15 @@ func TestHandleToCreatePullRequestWithCurrentBranch(t *testing.T) {
 				DoFunc: func(req *http.Request) (*http.Response, error) {
 					// プルリクエスト作成が成功した場合のモックレスポンス
 					if tc.mockError == nil {
+						var payload map[string]interface{}
+						if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
+							t.Fatal(err)
+						}
+						if tc.body != "" {
+							if got, want := payload["body"], "## Summary\nThis is a test pull request\n\n## Empty\nnone."; got != want {
+								t.Errorf("body = %q, want %q", got, want)
+							}
+						}
 						return createMockResponse(200, map[string]interface{}{
 							"id":     123,
 							"number": 1,

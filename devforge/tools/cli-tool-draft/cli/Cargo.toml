@@ -1,0 +1,8 @@
+[package]
+name = "cli-tool-draft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cli-tool-draft-core = { path = "../core" }

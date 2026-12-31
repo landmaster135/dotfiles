@@ -5,11 +5,11 @@ import (
 
 	forgejo "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
 
-	testsupport "github.com/landmaster135/devbox/internal/forgejo/usecases/testsupport"
+	testSupport "github.com/landmaster135/devbox/internal/forgejo/usecases/test_support"
 )
 
 func TestExecute(t *testing.T) {
-	server, called := testsupport.NewForgejoTestServer(map[string]testsupport.HandlerResponse{
+	server, called := testSupport.NewForgejoTestServer(map[string]testSupport.HandlerResponse{
 		"GET /api/v1/users/octocat/repos": {
 			Status: 200,
 			Body: `[
@@ -80,7 +80,7 @@ func TestExecute(t *testing.T) {
 }
 
 func TestExecute_WithPagination(t *testing.T) {
-	server, called := testsupport.NewForgejoTestServer(map[string]testsupport.HandlerResponse{
+	server, called := testSupport.NewForgejoTestServer(map[string]testSupport.HandlerResponse{
 		"GET /api/v1/users/octocat/repos": {
 			Status: 200,
 			Body:   `[{"id":10,"owner":{"login":"octocat"},"name":"repo-a","full_name":"octocat/repo-a"}]`,
@@ -117,7 +117,7 @@ func TestExecute_WithPagination(t *testing.T) {
 	}
 }
 
-func newServiceForTest(server *testsupport.TestServer, t *testing.T, username string) *Service {
+func newServiceForTest(server *testSupport.TestServer, t *testing.T, username string) *Service {
 	t.Helper()
 	client, err := forgejo.NewClient(
 		server.URL,

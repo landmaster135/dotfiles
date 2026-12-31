@@ -2,8 +2,6 @@ package github
 
 import (
 	"testing"
-
-	server "github.com/mark3labs/mcp-go/server"
 )
 
 // 注: compareMaps関数はutil_test.goで既に定義されているため、
@@ -29,10 +27,13 @@ func TestSetGitHubGlobalServer(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// 実際のMCPサーバーを作成
-			s := server.NewMCPServer("test-server", "1.0.0")
+			s := mcpInfra.NewServer("test-server", "1.0.0")
 
 			// テスト対象の関数を実行
-			result := setGitHubGlobalServer(tc.token, s)
+			result, err := setGitHubGlobalServer(tc.token, s)
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			// 関数が正常に実行され、サーバーが返されることを確認
 			if result == nil {

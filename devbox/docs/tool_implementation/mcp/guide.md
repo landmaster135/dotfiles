@@ -1,186 +1,34 @@
 # MCPツール実装ガイド
 
-このドキュメントは、MCPツール実装に関する内容をまとめたものです。
+`internal/mcp_infra_official` は公式 `github.com/modelcontextprotocol/go-sdk/mcp` を使用します。`usecases.Service` が adapter を保持し、`infrastructures` が SDK のサーバー生成・登録・実行を担当します。業務ロジックは各サービスの `internal/{tool}/usecases` に置きます。
 
-## 実装時のチェックリスト
+## ツール登録と入力
 
-- [ ] ハンドラーのエラーは `return nil, fmt.Errorf(...)` で文脈付きに返却する
-- [ ] 各パラメータに `mcp.WithDescription()` でツールの説明を設定する
-- [ ] `s.AddTool(tool, handler)` でツールとハンドラーを関連付け
-- [ ] `s.AddPrompt(prompt, handler)` でプロンプトとハンドラーを関連付け
-- [ ] `mcp.WithPromptDescription()` でプロンプトの説明を設定
-- [ ] `server.WithPromptCapabilities(true)` でプロンプト機能を有効化
-- [ ] `server.WithLogging()` で診断用ログを有効化する
-- [ ] `.config/codex/mcp_linux/config.toml` に対象サーバーエントリを追加する
+`Service.Adapter().NewTool` で object 型の入力スキーマを作り、同じ adapter の `AddTool` で handler を登録します。MCP の型は `internal/mcp_infra_official/usecases` から参照します。`cmd/mcp` の本番コードは SDK や `infrastructures` を直接 import しません。テストでは、インメモリ接続用の `infrastructures/testutil` のみ利用できます。`Property` には型、必須、説明、enum、minimum、pattern、配列要素を設定できます。`AddTool` はスキーマを登録時に解決し、呼び出し時に引数を検証します。公式 SDK の `Server.AddTool` 自体は入力を自動検証しません。
 
-## 実装パターン
-
-### ルーター層
-
-MCPサーバーシステムは `cmd/mcp/router.go` を中心に、起動引数でサーバーを切り替える統一ルーティングを採用しています。
+handler は `func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)` です。`request.Params.Arguments` を `encoding/json` で型付き struct にデコードし、任意値はデコード前に既定値を設定します。省略とゼロ値を区別する場合はポインターを使います。結果の `Content` には `&mcpInfraUsecases.TextContent{Text: ...}` を設定します。業務エラーは handler から返し、adapter が `IsError` を設定した結果に変換します。
 
 ```go
-func Router() {
-	args := os.Args
-	if len(args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: go run main.go [arguments]")
-		os.Exit(1)
-	}
-
-	switch args[1] {
-	case "arith_calc":
-		arithmetic_calculator.BuildArithCalculatorServer()
-	case "github":
-		github.BuildGitHubServer()
-	default:
-		fmt.Fprintln(os.Stderr, "argument is invalid")
-		os.Exit(1)
-	}
-}
-```
-
-### MCPハンドラー層（`cmd/mcp/arithmetic_calculator/mcp.go` 参考）
-
-ハンドラーでは `request.Require*` で必須入力を取得し、usecase 呼び出し結果を `mcp.CallToolResult` として返却します。
-
-```go
-import (
-	"context"
-	"fmt"
-
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	usecases "github.com/landmaster135/devbox/internal/arithmetic_calculator/usecases"
+adapter := mcpInfraUsecases.NewService(nil).Adapter()
+server := adapter.NewServer("Example", "1.0.0")
+tool := adapter.NewTool("greet", "Return a greeting",
+    mcpInfraUsecases.Property{Name: "name", Type: "string", Required: true, Description: "Name"},
 )
-
-func handleToCalculate(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	op, err := request.RequireString("operation")
-	if err != nil {
-		return nil, err
-	}
-
-	x, err := request.RequireFloat("x")
-	if err != nil {
-		return nil, err
-	}
-
-	y, err := request.RequireFloat("y")
-	if err != nil {
-		return nil, err
-	}
-
-	service := usecases.NewCalculatorService()
-	result, err := service.HandleToCalculate(op, x, y)
-	if err != nil {
-		return nil, fmt.Errorf("パラメータを用いた算術計算に失敗しました: %v", err)
-	}
-
-	return mcp.FormatNumberResult(result), nil
-}
+err := adapter.AddTool(server, tool, func(ctx context.Context, req *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+    var args struct { Name string `json:"name"` }
+    if err := json.Unmarshal(req.Params.Arguments, &args); err != nil { return nil, err }
+    return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: "Hello, " + args.Name}}}, nil
+})
 ```
 
-### ツール定義とハンドラー関連付け
+登録エラーは起動元まで返します。上流のスキーマをそのまま中継する `mcp-remote` は `AddRawTool` を使い、入力検証を上流サーバーに委ねます。
 
-```go
-func setTwoNumbersInputtingCalcServer(s *server.MCPServer) *server.MCPServer {
-	tool := mcp.NewTool(
-		"calculate",
-		mcp.WithDescription("Perform basic arithmetic calculations with two numbers"),
-		mcp.WithString("operation",
-			mcp.Required(),
-			mcp.Description("The arithmetic operation to perform"),
-			mcp.Enum("add", "subtract", "multiply", "divide"),
-		),
-		mcp.WithNumber("x", mcp.Required(), mcp.Description("First number")),
-		mcp.WithNumber("y", mcp.Required(), mcp.Description("Second number")),
-	)
-	s.AddTool(tool, handleToCalculate)
-	return s
-}
-```
+## プロンプト・リソース・起動
 
-## 実装時の注意点
+`AddPrompt`、`AddResource`、`AddResourceTemplate` には `usecases` が公開する定義とポインター型 handler を渡します。リソースのバイナリは `ResourceContents.Blob` に生バイト列を設定し、エンコードを SDK に任せます。実装していない購読や通知を宣言しません。
 
-### 出力制御（標準出力を使わない）
+`adapter.Run(ctx, server)` は stdio で実行します。標準出力は JSON-RPC 用に予約し、警告と診断は標準エラーに出します。起動時の認証などで MCP の標準入力を使用しないでください。
 
-CLIツールと異なり、MCPツールは結果を標準出力に表示せず、`mcp.NewToolResultText(...)` で返却します。
+## テスト
 
-```go
-func handleOperation(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-  service := usecases.NewService()
-  result, err := service.HandleOperation("param")
-  if err != nil {
-    return nil, fmt.Errorf("処理に失敗しました: %v", err)
-  }
-
-  // 必須: MCPクライアントに結果を返却（標準出力は使用しない）
-  return mcp.NewToolResultText(result), nil
-}
-```
-
-### タイムアウト対策
-
-MCPツールでは長大な標準出力を行うとタイムアウトが発生します。
-
-```go
-// ❌ 悪い例: 標準出力への出力
-fmt.Printf("処理中...\n")
-fmt.Printf("実行コマンド: %s\n", cmd)
-
-// ✅ 良い例: 標準出力を抑制
-// 進捗表示や実行コマンドの出力は行わない
-```
-
-### パラメータ取得の使い分け
-
-- 必須パラメータは `request.RequireString()` を使用
-- 任意パラメータは `request.GetString("name", "default")` を使用
-
-共通のサービス層実装やコマンド実行ラッパーは `docs/tool_implementation/implementation_guide.md` を参照してください。
-
-## 実装アンチパターン
-
-### MCPツールで標準出力を使用
-
-```go
-// ❌ 間違い: MCPツールで標準出力を使用
-fmt.Printf("処理中...\n")
-fmt.Print(result)
-
-// ✅ 正しい: MCPクライアントに結果を返却
-return mcp.NewToolResultText(result), nil
-```
-
-### 必須パラメータ取得の間違い
-
-```go
-// ❌ 間違い: 必須パラメータでGetStringを使用
-param := request.GetString("required_param", "")
-
-// ✅ 正しい: 必須パラメータはRequireStringを使用
-param, err := request.RequireString("required_param")
-if err != nil {
-  return nil, err
-}
-```
-
-### 任意パラメータ取得の間違い
-
-```go
-// ❌ 間違い: GetStringでデフォルト値を設定していない
-param := request.GetString("required_param")
-
-// ✅ 正しい: GetStringでデフォルト値を設定する
-param := request.GetString("required_param", "")
-```
-
-## MCPツールのテスト
-
-1. `.config/codex/mcp_linux/config.toml` に設定追加
-2. Cline から実行してテスト
-3. エラーログを確認
-
-## まとめ
-
-- 結果は `mcp.NewToolResultText(...)` で返却し、標準出力は使わない
-- 必須/任意パラメータで `RequireString` と `GetString` を使い分ける
-- 実装手順に沿ってサーバー設定とルーティング登録漏れを防ぐ
+インフラ側のテストヘルパーでメモリー内のクライアントとサーバーを接続し、`ListTools`、`CallTool`、必要なプロンプトやリソースの一覧・取得を検証します。必須欠落、型・制約違反、既定値、業務エラーを含め、外部 API や DB はモックします。`mcp-remote` は HTTP と SSE の接続・切り替えも検証します。

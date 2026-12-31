@@ -1,33 +1,54 @@
 package usecases
 
 import (
+	"context"
 	"fmt"
 	"log"
+	"net"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
 
 	config "github.com/landmaster135/devbox/internal/mcp_remote/config"
-	transport "github.com/landmaster135/devbox/internal/mcp_remote/interface/transport"
+	"github.com/landmaster135/devbox/internal/mcp_remote/infrastructure/transport"
 )
+
+type Config = config.Config
+
+type ProxyTransport interface {
+	Start(context.Context) error
+	Stop() error
+	Wait() error
+}
 
 // ProxyService はMCPプロキシサービスを提供する
 type ProxyService struct {
 	logger         *log.Logger
-	proxyTransport *transport.ProxyTransport
+	newTransport   func(*Config) ProxyTransport
+	proxyTransport ProxyTransport
 }
 
 // NewProxyService は新しいProxyServiceを作成する
 func NewProxyService() *ProxyService {
 	return &ProxyService{
 		logger: log.New(os.Stderr, "[mcp-remote] ", log.LstdFlags),
+		newTransport: func(cfg *Config) ProxyTransport {
+			return transport.NewProxyTransport(transport.Options{
+				ServerURL:         cfg.ServerURL,
+				Headers:           cfg.Headers,
+				TransportStrategy: string(cfg.TransportStrategy),
+			})
+		},
 	}
 }
 
 // RunProxy はプロキシを実行する
 func (s *ProxyService) RunProxy(cfg *config.Config) error {
+	if cfg.CallbackPort != 0 || (cfg.Host != "" && cfg.Host != "localhost") || cfg.AuthorizeResource != "" || cfg.StaticOAuthClientMetadata != nil || cfg.StaticOAuthClientInfo != nil {
+		return fmt.Errorf("OAuth options are not supported")
+	}
 	s.logger.Printf("MCP Remote Proxy を開始します")
-	s.logger.Printf("サーバーURL: %s", cfg.ServerURL)
 	s.logger.Printf("トランスポート戦略: %s", cfg.TransportStrategy)
 
 	if cfg.Debug {
@@ -39,20 +60,24 @@ func (s *ProxyService) RunProxy(cfg *config.Config) error {
 		return fmt.Errorf("サーバーURL検証エラー: %v", err)
 	}
 
-	// シグナルハンドリングの設定
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
 	// プロキシの初期化と実行
-	if err := s.initializeProxy(cfg); err != nil {
+	if err := s.initializeProxy(ctx, cfg); err != nil {
 		return fmt.Errorf("プロキシ初期化エラー: %v", err)
 	}
 
 	s.logger.Printf("プロキシが正常に開始されました。終了するにはCtrl+Cを押してください")
 
-	// シグナル待機
-	<-sigChan
-	s.logger.Printf("シャットダウンシグナルを受信しました")
+	done := make(chan error, 1)
+	go func() { done <- s.proxyTransport.Wait() }()
+	var runErr error
+	select {
+	case <-ctx.Done():
+		s.logger.Printf("シャットダウンシグナルを受信しました")
+	case runErr = <-done:
+	}
 
 	// クリーンアップ
 	if err := s.cleanup(); err != nil {
@@ -60,27 +85,42 @@ func (s *ProxyService) RunProxy(cfg *config.Config) error {
 	}
 
 	s.logger.Printf("プロキシを正常に終了しました")
-	return nil
+	return runErr
 }
 
 // validateServerURL はサーバーURLを検証する
 func (s *ProxyService) validateServerURL(cfg *config.Config) error {
-	// TODO: URL検証の実装
-	// - HTTPSまたはlocalhostのHTTPのみ許可
-	// - allow-httpフラグの考慮
-	s.logger.Printf("サーバーURL検証: %s", cfg.ServerURL)
-	return nil
+	u, err := url.Parse(cfg.ServerURL)
+	if err != nil || u.Host == "" || u.User != nil {
+		return fmt.Errorf("invalid server URL")
+	}
+	if u.Scheme == "https" {
+		return nil
+	}
+	if u.Scheme != "http" {
+		return fmt.Errorf("unsupported URL scheme")
+	}
+	ip := net.ParseIP(u.Hostname())
+	if cfg.AllowHTTP || u.Hostname() == "localhost" || (ip != nil && ip.IsLoopback()) {
+		return nil
+	}
+	return fmt.Errorf("HTTP requires --allow-http")
 }
 
 // initializeProxy はプロキシを初期化する
-func (s *ProxyService) initializeProxy(cfg *config.Config) error {
+func (s *ProxyService) initializeProxy(ctx context.Context, cfg *Config) error {
 	s.logger.Printf("プロキシを初期化中...")
 
-	// プロキシトランスポートを作成
-	s.proxyTransport = transport.NewProxyTransport(cfg)
+	if s.newTransport == nil {
+		return fmt.Errorf("プロキシトランスポートの生成関数が指定されていません")
+	}
+	s.proxyTransport = s.newTransport(cfg)
+	if s.proxyTransport == nil {
+		return fmt.Errorf("プロキシトランスポートが指定されていません")
+	}
 
 	// プロキシを開始
-	if err := s.proxyTransport.Start(); err != nil {
+	if err := s.proxyTransport.Start(ctx); err != nil {
 		return fmt.Errorf("プロキシトランスポートの開始に失敗しました: %v", err)
 	}
 

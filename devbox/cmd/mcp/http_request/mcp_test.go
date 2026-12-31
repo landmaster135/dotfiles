@@ -11,8 +11,22 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
+	mcpTest "github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/testutil"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
+
+func TestHTTPRequestServer_InvalidMethod(t *testing.T) {
+	ctx := context.Background()
+	s, err := createHTTPRequestServer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := mcpTest.Connect(t, ctx, s)
+	result, err := cs.CallTool(ctx, &mcpInfraUsecases.CallToolParams{Name: "http_request", Arguments: map[string]any{"method": "INVALID", "url": "https://example.com"}})
+	if err == nil && (result == nil || !result.IsError) {
+		t.Fatalf("invalid method: %#v", result)
+	}
+}
 
 // HTTPリクエストハンドラーのロジックをテストするための関数
 func TestHTTPRequestHandler(t *testing.T) {
@@ -189,7 +203,7 @@ func TestMCPToolHandler(t *testing.T) {
 			}
 
 			// ハンドラー関数を定義（mcp.goのハンドラーロジックを再現）
-			handler := func(ctx context.Context, request SimpleRequest) (*mcp.CallToolResult, error) {
+			handler := func(ctx context.Context, request SimpleRequest) (*mcpInfraUsecases.CallToolResult, error) {
 				method := request.Method
 				url := request.URL
 				body := request.Body
@@ -219,7 +233,7 @@ func TestMCPToolHandler(t *testing.T) {
 					return nil, fmt.Errorf("failed to read response: %v", err)
 				}
 
-				return mcp.NewToolResultText(fmt.Sprintf("Status: %d\nBody: %s", resp.StatusCode, string(respBody))), nil
+				return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: fmt.Sprintf("Status: %d\nBody: %s", resp.StatusCode, string(respBody))}}}, nil
 			}
 
 			// ハンドラーを呼び出し
@@ -229,7 +243,7 @@ func TestMCPToolHandler(t *testing.T) {
 
 			// 結果を確認
 			expectedResult := fmt.Sprintf("Status: %d\nBody: %s", tc.expectedStatus, tc.expectedBody)
-			assert.Contains(t, result.Content[0].(mcp.TextContent).Text, expectedResult)
+			assert.Contains(t, result.Content[0].(*mcpInfraUsecases.TextContent).Text, expectedResult)
 		})
 	}
 }

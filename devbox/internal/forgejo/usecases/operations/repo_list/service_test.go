@@ -9,11 +9,11 @@ import (
 
 	forgejo "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
 
-	testsupport "github.com/landmaster135/devbox/internal/forgejo/usecases/testsupport"
+	testSupport "github.com/landmaster135/devbox/internal/forgejo/usecases/test_support"
 )
 
 func TestExecute(t *testing.T) {
-	server, called := testsupport.NewForgejoTestServer(map[string]testsupport.HandlerResponse{
+	server, called := testSupport.NewForgejoTestServer(map[string]testSupport.HandlerResponse{
 		"GET /api/v1/user/repos": {
 			Status: httpStatusOK,
 			Body: repoListBody(repoBody(
@@ -118,7 +118,7 @@ func TestExecute(t *testing.T) {
 }
 
 func TestExecute_WithMultiplePullPages(t *testing.T) {
-	server, called := testsupport.NewForgejoTestServer(map[string]testsupport.HandlerResponse{
+	server, called := testSupport.NewForgejoTestServer(map[string]testSupport.HandlerResponse{
 		"GET /api/v1/user/repos": {
 			Status: httpStatusOK,
 			Body: repoListBody(repoBody(
@@ -192,7 +192,7 @@ func TestExecute_WithMultiplePullPages(t *testing.T) {
 }
 
 func TestExecute_WithMultipleRepoPages_Normal(t *testing.T) {
-	server, called := testsupport.NewForgejoTestServer(map[string]testsupport.HandlerResponse{
+	server, called := testSupport.NewForgejoTestServer(map[string]testSupport.HandlerResponse{
 		"GET /api/v1/user/repos?limit=100&page=1": {
 			Status: httpStatusOK,
 			Headers: map[string]string{
@@ -292,7 +292,7 @@ func TestExecute_WithMultipleRepoPages_Normal(t *testing.T) {
 }
 
 func TestExecute_UsesWorkerCount(t *testing.T) {
-	paths := map[string]testsupport.HandlerResponse{
+	paths := map[string]testSupport.HandlerResponse{
 		"GET /api/v1/user/repos": {
 			Status: httpStatusOK,
 			Body: repoListBody(
@@ -374,7 +374,7 @@ func TestExecute_UsesWorkerCount(t *testing.T) {
 
 	var activeCount int64
 	var maxActiveCount int64
-	server, _ := testsupport.NewForgejoTestServerWithRequestDelay(paths, &activeCount, &maxActiveCount, 40*time.Millisecond)
+	server, _ := testSupport.NewForgejoTestServerWithRequestDelay(paths, &activeCount, &maxActiveCount, 40*time.Millisecond)
 	defer server.Close()
 
 	{
@@ -402,7 +402,7 @@ func TestExecute_UsesWorkerCount(t *testing.T) {
 }
 
 func TestPullsListResponsePaginationHeader(t *testing.T) {
-	server, _ := testsupport.NewForgejoTestServer(map[string]testsupport.HandlerResponse{
+	server, _ := testSupport.NewForgejoTestServer(map[string]testSupport.HandlerResponse{
 		repoAPIPath("repo1", "pulls"): {
 			Status: httpStatusOK,
 			Headers: map[string]string{
@@ -486,7 +486,7 @@ func repoBody(
 	)
 }
 
-func newServiceForTest(server *testsupport.TestServer, t *testing.T, reposWorkers int) *Service {
+func newServiceForTest(server *testSupport.TestServer, t *testing.T, reposWorkers int) *Service {
 	t.Helper()
 	client, err := forgejo.NewClient(
 		server.URL,

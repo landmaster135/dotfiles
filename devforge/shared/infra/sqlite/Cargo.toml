@@ -1,0 +1,5 @@
+[package]
+name = "forge-infra-sqlite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true

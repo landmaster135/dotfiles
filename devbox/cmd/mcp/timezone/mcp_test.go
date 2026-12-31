@@ -2,13 +2,13 @@ package timezone
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // #==============================================================#
@@ -16,16 +16,9 @@ import (
 // #==============================================================#
 
 // createCallToolRequest はテスト用のCallToolRequestを作成します
-func createCallToolRequest(name string, arguments map[string]interface{}) mcp.CallToolRequest {
-	return mcp.CallToolRequest{
-		Request: mcp.Request{
-			Method: "tools/call",
-		},
-		Params: mcp.CallToolParams{
-			Name:      name,
-			Arguments: arguments,
-		},
-	}
+func createCallToolRequest(name string, arguments map[string]interface{}) *mcpInfraUsecases.CallToolRequest {
+	raw, _ := json.Marshal(arguments)
+	return &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{Name: name, Arguments: raw}}
 }
 
 // #==============================================================#
@@ -290,13 +283,14 @@ func TestSetTimezoneToolsServer_Normal(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
-			mockServer := server.NewMCPServer(
+			mockServer := mcpInfra.NewServer(
 				"Mock Server",
 				"1.0.0",
 			)
 
 			// Act
-			resultServer := setTimezoneToolsServer(mockServer)
+			resultServer, err := setTimezoneToolsServer(mockServer)
+			require.NoError(t, err)
 
 			// Assert
 			assert.NotNil(t, resultServer, "サーバーが正しく設定されていません")
@@ -318,7 +312,8 @@ func TestCreateTimezoneServer_Normal(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act
-			server := createTimezoneServer()
+			server, err := createTimezoneServer()
+			require.NoError(t, err)
 
 			// Assert
 			require.NotNil(t, server, "サーバーがnilです")
@@ -337,8 +332,8 @@ func TestCreateTimezoneServer_Normal(t *testing.T) {
 func TestErrorHandling_Normal(t *testing.T) {
 	tests := []struct {
 		name        string
-		handlerFunc func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
-		request     mcp.CallToolRequest
+		handlerFunc func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)
+		request     *mcpInfraUsecases.CallToolRequest
 		expectError bool
 	}{
 		{
@@ -389,8 +384,10 @@ func TestCreateCallToolRequest_Normal(t *testing.T) {
 
 	// Assert
 	assert.Equal(t, name, request.Params.Name)
-	assert.Equal(t, arguments, request.Params.Arguments)
-	assert.Equal(t, "tools/call", request.Method)
+	var decoded map[string]interface{}
+	require.NoError(t, json.Unmarshal(request.Params.Arguments, &decoded))
+	assert.Equal(t, "value1", decoded["param1"])
+	assert.EqualValues(t, 123, decoded["param2"])
 }
 
 func TestCallToolRequestMethods_Normal(t *testing.T) {
@@ -403,21 +400,10 @@ func TestCallToolRequestMethods_Normal(t *testing.T) {
 	})
 
 	// Act & Assert
-	stringVal, err := request.RequireString("string_param")
+	stringVal, err := requiredString(request, "string_param")
 	assert.NoError(t, err)
 	assert.Equal(t, "test_value", stringVal)
 
-	intVal, err := request.RequireInt("int_param")
-	assert.NoError(t, err)
-	assert.Equal(t, 42, intVal)
-
-	floatVal, err := request.RequireFloat("float_param")
-	assert.NoError(t, err)
-	assert.Equal(t, 3.14, floatVal)
-
-	boolVal, err := request.RequireBool("bool_param")
-	assert.NoError(t, err)
-	assert.True(t, boolVal)
 }
 
 func TestCallToolRequestMethods_Error(t *testing.T) {
@@ -427,13 +413,13 @@ func TestCallToolRequestMethods_Error(t *testing.T) {
 	})
 
 	// Act & Assert
-	_, err := request.RequireString("missing_param")
+	_, err := requiredString(request, "missing_param")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "not found")
 
-	_, err = request.RequireString("wrong_type")
+	_, err = requiredString(request, "wrong_type")
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "not a string")
+	assert.Contains(t, err.Error(), "cannot unmarshal")
 }
 
 // #==============================================================#
@@ -446,8 +432,8 @@ func TestServiceIntegration_Normal(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		handler func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
-		request mcp.CallToolRequest
+		handler func(context.Context, *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error)
+		request *mcpInfraUsecases.CallToolRequest
 	}{
 		{
 			name:    "GetCurrentTimezone integration",
@@ -484,7 +470,7 @@ func TestServiceIntegration_Normal(t *testing.T) {
 
 			// 結果の内容を検証
 			if len(result.Content) > 0 {
-				if textContent, ok := result.Content[0].(mcp.TextContent); ok {
+				if textContent, ok := result.Content[0].(*mcpInfraUsecases.TextContent); ok {
 					assert.NotEmpty(t, textContent.Text)
 				}
 			}

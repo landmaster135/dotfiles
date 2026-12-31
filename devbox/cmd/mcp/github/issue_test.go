@@ -4,8 +4,7 @@ import (
 	"context"
 	"testing"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 func TestNewIssueHandler(t *testing.T) {
@@ -56,10 +55,13 @@ func TestSetGitHubIssueServer(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// 実際のMCPサーバーを作成
-			s := server.NewMCPServer("test-server", "1.0.0")
+			s := mcpInfra.NewServer("test-server", "1.0.0")
 
 			// テスト対象の関数を実行
-			result := setGitHubIssueServer(tc.token, s)
+			result, err := setGitHubIssueServer(tc.token, s)
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			// 関数が正常に実行され、サーバーが返されることを確認
 			if result == nil {
@@ -77,13 +79,13 @@ func TestIssueHandlerMethods(t *testing.T) {
 	handler := NewIssueHandler("test_token")
 
 	// リクエストの作成（最小限のパラメータ）
-	request := mcp.CallToolRequest{}
+	request := &mcpInfraUsecases.CallToolRequest{Params: &mcpInfraUsecases.CallToolParamsRaw{}}
 	request.Params.Name = "create_issue"
-	request.Params.Arguments = map[string]interface{}{
+	request.Params.Arguments = marshalArgs(map[string]interface{}{
 		"owner": "test_user",
 		"repo":  "test_repo",
 		"title": "テストイシュー",
-	}
+	})
 
 	ctx := context.Background()
 
@@ -108,9 +110,9 @@ func TestIssueHandlerMethods(t *testing.T) {
 	}
 
 	request.Params.Name = "update_issue"
-	request.Params.Arguments = map[string]interface{}{
+	request.Params.Arguments = marshalArgs(map[string]interface{}{
 		"issue_number": float64(1),
-	}
+	})
 	_, err = handler.handleToUpdateIssue(ctx, request)
 	if err == nil {
 		t.Log("HandleToUpdateIssue: 予期しない成功")
@@ -119,9 +121,9 @@ func TestIssueHandlerMethods(t *testing.T) {
 	}
 
 	request.Params.Name = "add_issue_comment"
-	request.Params.Arguments = map[string]interface{}{
+	request.Params.Arguments = marshalArgs(map[string]interface{}{
 		"body": "テストコメント",
-	}
+	})
 	_, err = handler.handleToAddIssueComment(ctx, request)
 	if err == nil {
 		t.Log("HandleToAddIssueComment: 予期しない成功")

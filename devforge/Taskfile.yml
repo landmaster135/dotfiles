@@ -1,0 +1,32 @@
+version: '3'
+
+tasks:
+  check:
+    desc: "ワークスペース全体のフォーマットとコードをチェックする"
+    cmds:
+      - cargo fmt --all -- --check
+      - cargo check --workspace --all-targets
+      - cargo clippy --workspace --all-targets -- -D warnings
+  test:
+    desc: "ワークスペース全体のテストを実行する"
+    cmds:
+      - cargo test --workspace
+  test:coverage:
+    desc: "ワークスペース全体のカバレッジ HTML レポートを生成する"
+    vars:
+      COVERAGE_DIR: '{{.COVERAGE_DIR | default "target/coverage"}}'
+    cmds:
+      - cargo llvm-cov --workspace --html --output-dir '{{.COVERAGE_DIR}}'
+  build:
+    desc: "ワークスペース内の CLI ツールをビルドする"
+    cmds:
+      - cargo build --workspace --bins
+  build:release:
+    desc: "ワークスペース内の CLI ツールをリリースビルドする"
+    cmds:
+      - cargo build --workspace --bins --release
+  ci:
+    desc: "ワークスペース全体のチェックとテストを実行する"
+    cmds:
+      - task: check
+      - task: test

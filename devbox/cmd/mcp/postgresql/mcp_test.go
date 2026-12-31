@@ -1,8 +1,24 @@
 package postgresql
 
 import (
+	"context"
 	"testing"
+
+	mcpTest "github.com/landmaster135/devbox/internal/mcp_infra_official/infrastructures/testutil"
 )
+
+func TestPostgreSQLServer_RegistersTools(t *testing.T) {
+	ctx := context.Background()
+	s, err := createPostgreSQLServer(&PostgreSQLMCPHandler{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := mcpTest.Connect(t, ctx, s)
+	tools, err := cs.ListTools(ctx, nil)
+	if err != nil || len(tools.Tools) != 6 {
+		t.Fatalf("tools: %#v, %v", tools, err)
+	}
+}
 
 // TestSetPostgreSQLQueryServer はSetPostgreSQLQueryServer関数をテストします
 func TestSetPostgreSQLQueryServer_Normal(t *testing.T) {

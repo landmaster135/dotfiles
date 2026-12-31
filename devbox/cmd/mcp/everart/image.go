@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 // GenerateImageRequest は画像生成リクエストを表します
@@ -80,14 +80,16 @@ func (c *EverArtClient) FetchGenerationWithPolling(id string) (*GenerationRespon
 }
 
 // HandleToGenerateImage は画像生成ツールのハンドラです
-func (c *EverArtClient) HandleToGenerateImage(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	prompt, err := request.RequireString("prompt")
-	if err != nil {
+func (c *EverArtClient) HandleToGenerateImage(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	args := struct {
+		Prompt     string `json:"prompt"`
+		Model      string `json:"model"`
+		ImageCount int    `json:"image_count"`
+	}{Model: "5000:FLUX1.1", ImageCount: 1}
+	if err := json.Unmarshal(request.Params.Arguments, &args); err != nil {
 		return nil, err
 	}
-
-	model := request.GetString("model", "5000:FLUX1.1") // デフォルトモデル
-	imageCount := request.GetInt("image_count", 1)
+	prompt, model, imageCount := args.Prompt, args.Model, args.ImageCount
 
 	// 画像生成リクエスト
 	generation, err := c.GenerateImage(model, prompt, imageCount, 1024, 1024)
@@ -103,7 +105,7 @@ func (c *EverArtClient) HandleToGenerateImage(ctx context.Context, request mcp.C
 
 	// ブラウザでURLを開く
 	if err := openURL(completedGen.ImageURL); err != nil {
-		fmt.Printf("Warning: Failed to open URL: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Warning: Failed to open URL: %v\n", err)
 	}
 
 	// 結果を返す
@@ -117,17 +119,18 @@ func (c *EverArtClient) HandleToGenerateImage(ctx context.Context, request mcp.C
 
 上記のURLをクリックして、画像を再度表示することもできます。`, model, prompt, completedGen.ImageURL)
 
-	return mcp.NewToolResultText(resultText), nil
+	return &mcpInfraUsecases.CallToolResult{Content: []mcpInfraUsecases.Content{&mcpInfraUsecases.TextContent{Text: resultText}}}, nil
 }
 
 // SetEverArtImageServer は受け取ったMCPサーバにEverArt用のツールを付与して、そのMCPサーバを返します。
-func SetEverArtImageServer(apiKey string, s *server.MCPServer) *server.MCPServer {
+func SetEverArtImageServer(apiKey string, s *mcpInfraUsecases.Server) error {
 	// EverArtクライアントを初期化
 	client := NewEverArtClient(apiKey)
 
 	// ツール: 画像生成
-	generateImageTool := mcp.NewTool("generate_image",
-		mcp.WithDescription("EverArtモデルを使用して画像を生成し、生成された画像を表示するためのクリック可能なリンクを返します。"+
+	generateImageTool := mcpInfra.NewTool(
+		"generate_image",
+		"EverArtモデルを使用して画像を生成し、生成された画像を表示するためのクリック可能なリンクを返します。"+
 			"このツールは、ブラウザで画像を表示するためにクリックできるURLを返します。"+
 			"利用可能なモデル:\n"+
 			"- 5000:FLUX1.1: 標準品質\n"+
@@ -135,19 +138,23 @@ func SetEverArtImageServer(apiKey string, s *server.MCPServer) *server.MCPServer
 			"- 6000:SD3.5: Stable Diffusion 3.5\n"+
 			"- 7000:Recraft-Real: フォトリアルなスタイル\n"+
 			"- 8000:Recraft-Vector: ベクターアートスタイル\n"+
-			"\nレスポンスには、生成された画像を表示するための直接リンクが含まれます。"),
-		mcp.WithString("prompt",
-			mcp.Required(),
-			mcp.Description("希望する画像のテキスト説明"),
-		),
-		mcp.WithString("model",
-			mcp.Description("モデルID (5000:FLUX1.1, 9000:FLUX1.1-ultra, 6000:SD3.5, 7000:Recraft-Real, 8000:Recraft-Vector)"),
-		),
-		mcp.WithNumber("image_count",
-			mcp.Description("生成する画像の数"),
-		),
+			"\nレスポンスには、生成された画像を表示するための直接リンクが含まれます。",
+		mcpInfraUsecases.Property{
+			Name:        "prompt",
+			Type:        "string",
+			Required:    true,
+			Description: "希望する画像のテキスト説明",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "model",
+			Type:        "string",
+			Description: "モデルID (5000:FLUX1.1, 9000:FLUX1.1-ultra, 6000:SD3.5, 7000:Recraft-Real, 8000:Recraft-Vector)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "image_count",
+			Type:        "integer",
+			Description: "生成する画像の数",
+		},
 	)
-	s.AddTool(generateImageTool, client.HandleToGenerateImage)
-
-	return s
+	return mcpInfra.AddTool(s, generateImageTool, client.HandleToGenerateImage)
 }

@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/landmaster135/devbox/internal/utils/pull_reuqest_body"
 )
 
 // #==============================================================#
@@ -321,7 +323,7 @@ func (s *GitHubPullRequestService) HandleToCreatePullRequest(owner, repo, title,
 	options["base"] = base
 
 	if body != "" {
-		options["body"] = body
+		options["body"] = pull_request_body.Format(body)
 	}
 
 	options["draft"] = draft

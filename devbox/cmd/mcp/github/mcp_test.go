@@ -35,16 +35,19 @@ func TestCreateGitHubServer(t *testing.T) {
 			// テスト用に環境変数を設定
 			os.Setenv("GITHUB_PERSONAL_ACCESS_TOKEN", tc.token)
 
-			// 標準出力をキャプチャ
-			oldStdout := os.Stdout
+			// 標準エラー出力をキャプチャ
+			oldStderr := os.Stderr
 			r, w, _ := os.Pipe()
-			os.Stdout = w
+			os.Stderr = w
 			defer func() {
-				os.Stdout = oldStdout
+				os.Stderr = oldStderr
 			}()
 
 			// テスト対象の関数を実行
-			s := createGitHubServer()
+			s, err := createGitHubServer()
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			// 標準出力のキャプチャを終了
 			w.Close()

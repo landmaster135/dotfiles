@@ -4,10 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	mcp "github.com/mark3labs/mcp-go/mcp"
-	server "github.com/mark3labs/mcp-go/server"
-
 	usecases "github.com/landmaster135/devbox/internal/github/usecases"
+
+	mcpInfraUsecases "github.com/landmaster135/devbox/internal/mcp_infra_official/usecases"
 )
 
 type GithubHandler struct {
@@ -21,15 +20,15 @@ func NewGithubHandler(token string) *GithubHandler {
 }
 
 // handleToSearchCode はGitHub全体でコードを検索して、結果をJSON形式で返します
-func (h *GithubHandler) handleToSearchCode(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	query, err := request.RequireString("query")
+func (h *GithubHandler) handleToSearchCode(ctx context.Context, request *mcpInfraUsecases.CallToolRequest) (*mcpInfraUsecases.CallToolResult, error) {
+	query, err := requiredString(request, "query")
 	if err != nil {
 		return nil, err
 	}
 
 	// 数値オプションパラメータを取得
-	page := request.GetInt("page", 1)
-	perPage := request.GetInt("per_page", 30)
+	page := getInt(request, "page", 1)
+	perPage := getInt(request, "per_page", 30)
 
 	// GitHubSearchServiceを初期化
 	service, err := usecases.NewGitHubSearchService(h.Token)
@@ -45,25 +44,36 @@ func (h *GithubHandler) handleToSearchCode(ctx context.Context, request mcp.Call
 }
 
 // setGitHubGlobalServer は受け取ったMCPサーバにGitHubグローバル検索用のツールを付与して、そのMCPサーバを返します。
-func setGitHubGlobalServer(token string, s *server.MCPServer) *server.MCPServer {
+func setGitHubGlobalServer(token string, s *mcpInfraUsecases.Server) (*mcpInfraUsecases.Server, error) {
 	// ツール1: コード検索
-	searchCodeTool := mcp.NewTool("search_code",
-		mcp.WithDescription("Search for code across GitHub repositories"),
-		mcp.WithString("query",
-			mcp.Required(),
-			mcp.Description("Search query. For example: 'addClass in:file language:js repo:jquery/jquery'"),
-		),
-		mcp.WithNumber("page",
-			mcp.Description("Page number (default: 1)"),
-		),
-		mcp.WithNumber("per_page",
-			mcp.Description("Results per page (default: 30, max: 100)"),
-		),
+	searchCodeTool := mcpInfra.NewTool(
+		"search_code",
+		"Search for code across GitHub repositories",
+		mcpInfraUsecases.Property{
+			Name:        "query",
+			Type:        "string",
+			Required:    true,
+			Description: "Search query. For example: 'addClass in:file language:js repo:jquery/jquery'",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Page number (default: 1)",
+		},
+		mcpInfraUsecases.Property{
+			Name:        "per_page",
+			Type:        "integer",
+			Required:    false,
+			Description: "Results per page (default: 30, max: 100)",
+		},
 	)
 
 	// トークンを使用したハンドラーを作成
 	h := NewGithubHandler(token)
-	s.AddTool(searchCodeTool, h.handleToSearchCode)
+	if err := mcpInfra.AddTool(s, searchCodeTool, h.handleToSearchCode); err != nil {
+		return nil, err
+	}
 
-	return s
+	return s, nil
 }

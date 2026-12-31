@@ -12,6 +12,7 @@ import (
 	everart "github.com/landmaster135/devbox/cmd/mcp/everart"
 	figma "github.com/landmaster135/devbox/cmd/mcp/figma"
 	filesystem "github.com/landmaster135/devbox/cmd/mcp/filesystem"
+	forgejo "github.com/landmaster135/devbox/cmd/mcp/forgejo"
 	gdrive "github.com/landmaster135/devbox/cmd/mcp/gdrive"
 	git_commit_history_retriever "github.com/landmaster135/devbox/cmd/mcp/git_commit_history_retriever"
 	git_diff_recorder "github.com/landmaster135/devbox/cmd/mcp/git_diff_recorder"
@@ -69,6 +70,8 @@ func Router() {
 		youtube_transcript.BuildYouTubeTranscriptServer()
 	case "github":
 		github.BuildGitHubServer()
+	case "forgejo":
+		forgejo.BuildForgejoServer()
 	case "postgresql":
 		postgresql.BuildPostgreSQLServer()
 	case "everart":
