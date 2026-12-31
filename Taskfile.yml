@@ -1,6 +1,11 @@
 version: "3"
 
 tasks:
+  df:ci:
+    desc: "Run devforge checks and tests"
+    dir: devforge
+    cmds:
+      - task ci
   dv:ci:
     desc: "Run devbox tests and builds"
     cmds:
