@@ -2,8 +2,6 @@ package usecases
 
 import (
 	"bytes"
-	"io"
-	"os"
 	"strings"
 	"testing"
 
@@ -293,10 +291,9 @@ func TestJobControlCommands(t *testing.T) {
 
 func TestPrintHighlightedCommand(t *testing.T) {
 	t.Parallel()
-	service := NewService()
-	output := captureStdout(func() {
-		service.PrintHighlightedCommand("gcloud scheduler jobs list")
-	})
+	var buf bytes.Buffer
+	printHighlightedCommand(&buf, "gcloud scheduler jobs list")
+	output := buf.String()
 
 	if !strings.Contains(output, "生成された gcloud コマンド") {
 		t.Fatalf("expected header in output: %s", output)
@@ -350,11 +347,10 @@ func TestBuildNotificationWrappedCommand_Unknown(t *testing.T) {
 
 func TestPrintNotificationScript(t *testing.T) {
 	t.Parallel()
-	service := NewService()
 	script := "dummy"
-	output := captureStdout(func() {
-		service.PrintNotificationScript(script)
-	})
+	var buf bytes.Buffer
+	printNotificationScript(&buf, script)
+	output := buf.String()
 
 	if !strings.Contains(output, "通知付きシェルコマンド") {
 		t.Fatalf("expected notification header, got: %s", output)
@@ -362,25 +358,4 @@ func TestPrintNotificationScript(t *testing.T) {
 	if !strings.Contains(output, script) {
 		t.Fatalf("expected script in output, got: %s", output)
 	}
-}
-
-func captureStdout(fn func()) string {
-	oldStdout := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		panic(err)
-	}
-	os.Stdout = w
-
-	fn()
-
-	w.Close()
-	os.Stdout = oldStdout
-
-	var buf bytes.Buffer
-	if _, err := io.Copy(&buf, r); err != nil {
-		panic(err)
-	}
-
-	return buf.String()
 }
