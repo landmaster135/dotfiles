@@ -56,10 +56,19 @@ func TestService_Run_IndexFailure(t *testing.T) {
 }
 
 func TestService_Run_Symlink(t *testing.T) {
-	idx := fakeIndex{entries: []git.Entry{{Path: "image.json", Mode: "120000"}, {Path: "package-lock.json", Mode: "120000"}, {Path: "photo.png", Mode: "120000"}, {Path: "config.json"}}, contents: map[string][]byte{"config.json": []byte(randomValue())}}
+	idx := fakeIndex{entries: []git.Entry{{Path: "image.json", Mode: "120000"}, {Path: "package-lock.json", Mode: "120000"}, {Path: "photo.png", Mode: "120000"}, {Path: "config.json"}}, contents: map[string][]byte{"config.json": []byte(randomValue()), "image.json": []byte("/absolute"), "package-lock.json": []byte("/absolute"), "photo.png": []byte("/absolute")}}
 	var out, errOut bytes.Buffer
 	service := Service{Index: idx, Out: &out, Err: &errOut}
-	if service.Run() != 1 || !strings.Contains(out.String(), "Checked: 4, skipped: 0, findings: 4, errors: 0") || !strings.Contains(out.String(), "\"package-lock.json\": symbolic link") || !strings.Contains(out.String(), "Remove symbolic links") || !strings.Contains(out.String(), "Remove secrets") || errOut.Len() != 0 {
+	if service.Run() != 1 || !strings.Contains(out.String(), "Checked: 4, skipped: 0, findings: 4, errors: 0") || !strings.Contains(out.String(), "\"package-lock.json\": absolute symbolic link") || !strings.Contains(out.String(), "Replace absolute symbolic links") || !strings.Contains(out.String(), "Remove secrets") || errOut.Len() != 0 {
+		t.Fatal(out.String(), errOut.String())
+	}
+}
+
+func TestService_Run_SymlinkReadError(t *testing.T) {
+	idx := fakeIndex{entries: []git.Entry{{Path: "link", Mode: "120000"}}}
+	var out, errOut bytes.Buffer
+	service := Service{Index: idx, Out: &out, Err: &errOut}
+	if service.Run() != 1 || !strings.Contains(out.String(), "errors: 1") || !strings.Contains(errOut.String(), "read failed") {
 		t.Fatal(out.String(), errOut.String())
 	}
 }

@@ -38,13 +38,21 @@ func (s *Service) Run() int {
 	secretCount, pathCount, symlinkCount := 0, 0, 0
 	for _, entry := range entries {
 		if entry.Mode == "120000" {
+			data, err := s.Index.Read(entry)
+			if err != nil {
+				failed++
+				fmt.Fprintf(s.Err, "❌ ERROR %q: %v\n", entry.Path, err)
+				continue
+			}
 			checked++
-			detected++
-			symlinkCount++
 			if s.Verbose {
 				fmt.Fprintf(s.Out, "CHECK %q\n", entry.Path)
 			}
-			fmt.Fprintf(s.Out, "❌ %q: symbolic link is not allowed\n", entry.Path)
+			if strings.HasPrefix(string(data), "/") || filepath.IsAbs(string(data)) {
+				detected++
+				symlinkCount++
+				fmt.Fprintf(s.Out, "❌ %q: absolute symbolic link is not allowed\n", entry.Path)
+			}
 			continue
 		}
 		if entry.Mode == "160000" {
@@ -129,7 +137,7 @@ func (s *Service) Run() int {
 			fmt.Fprintln(s.Out, "  • Replace forbidden home paths with relative paths, $HOME, or ~.")
 		}
 		if symlinkCount > 0 {
-			fmt.Fprintln(s.Out, "  • Remove symbolic links from the index or replace them with regular files and stage them again.")
+			fmt.Fprintln(s.Out, "  • Replace absolute symbolic links with relative links or regular files and stage them again.")
 		}
 		if failed > 0 {
 			fmt.Fprintln(s.Out, "  • Resolve the reported read errors and run the check again.")

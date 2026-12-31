@@ -94,8 +94,9 @@ func TestService_ComposeSymlink(t *testing.T) {
 		code   int
 		want   string
 	}{
-		{"foo: [", 1, "symbolic link"},
-		{root + "private", 1, "symbolic link"},
+		{"foo: [", 0, "COMMIT ALLOWED"},
+		{"../missing", 0, "COMMIT ALLOWED"},
+		{root + "private", 1, "absolute symbolic link"},
 	} {
 		t.Run(tc.target, func(t *testing.T) {
 			idx := &trackingIndex{entries: []git.Entry{{Path: "compose.yaml", Mode: "120000"}}, data: map[string][]byte{"compose.yaml": []byte(tc.target)}}
