@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -14,6 +15,19 @@ type Entry struct {
 	Path   string
 	Mode   string
 	Object string
+}
+
+// Size returns the staged blob size without loading its contents.
+func (r *Repository) Size(entry Entry) (int64, error) {
+	out, err := r.run("cat-file", "-s", entry.Object)
+	if err != nil {
+		return 0, fmt.Errorf("size %q: %w", entry.Path, err)
+	}
+	size, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
+	if err != nil || size < 0 {
+		return 0, fmt.Errorf("invalid blob size for %q", entry.Path)
+	}
+	return size, nil
 }
 
 // Repository reads the index without consulting working-tree contents.

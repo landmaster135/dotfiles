@@ -15,6 +15,10 @@ type trackingIndex struct {
 }
 
 func (i *trackingIndex) Staged() ([]git.Entry, error) { return i.entries, nil }
+func (i *trackingIndex) Size(e git.Entry) (int64, error) {
+	data, err := i.Read(e)
+	return int64(len(data)), err
+}
 func (i *trackingIndex) Read(e git.Entry) ([]byte, error) {
 	i.reads = append(i.reads, e.Path)
 	return i.data[e.Path], nil
