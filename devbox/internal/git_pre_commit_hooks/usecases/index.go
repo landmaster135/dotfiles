@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/landmaster135/devbox/internal/git_pre_commit_hooks/infrastructures/git"
@@ -91,7 +92,9 @@ func (s *Service) Run() int {
 				fmt.Fprintf(s.Err, "❌ ERROR %q: %v\n", entry.Path, err)
 				continue
 			}
-			secrets = secret_detection.ScanExcluding(yamlAssignmentValues(entry.Path, string(data)), ranges)
+			content := yamlAssignmentValues(entry.Path, string(data))
+			content = dockerAssignmentValues(entry.Path, content)
+			secrets = secret_detection.ScanExcluding(content, ranges)
 			paths = home_paths.Scan(string(data))
 		}
 		checked++
@@ -130,6 +133,23 @@ func (s *Service) Run() int {
 	}
 	fmt.Fprintln(s.Out, "\n✅ FINAL RESULT: COMMIT ALLOWED")
 	return 0
+}
+
+var dockerAssignment = regexp.MustCompile(`(^|[\s"'\x60(;,])[A-Za-z_][A-Za-z0-9_-]*=`)
+
+// dockerAssignmentValues separates assignment names from values without shifting positions.
+func dockerAssignmentValues(path, content string) string {
+	if !config_filter.IsDockerfile(path) && filepath.Base(path) != "Containerfile" {
+		return content
+	}
+	data := []byte(content)
+	for _, span := range dockerAssignment.FindAllStringIndex(content, -1) {
+		if span[1] == len(content) || strings.ContainsRune("= \t\r\n\"'`", rune(content[span[1]])) {
+			continue
+		}
+		data[span[1]-1] = ' '
+	}
+	return string(data)
 }
 
 // yamlAssignmentValues preserves positions while removing list assignment keys.

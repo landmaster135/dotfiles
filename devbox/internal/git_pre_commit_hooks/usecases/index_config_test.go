@@ -122,3 +122,26 @@ func TestService_ConfigBothChecks(t *testing.T) {
 		})
 	}
 }
+
+func TestService_DockerAssignments(t *testing.T) {
+	secret := randomValue()
+	for _, tc := range []struct {
+		name, content, want string
+		code                int
+	}{
+		{"ordinary assignments", "ENV DEBIAN_FRONTEND=noninteractive\nRUN printf '%s\\n' \\\n 'XDG_RUNTIME_DIR=/run/user/1000' \\\n 'WAYLAND_DISPLAY=wayland-1'\nRUN printf '%s\\n' 'path-include=/usr/share/doc/fzf/examples/' 'path-include=/usr/share/doc/fzf/examples/*'", "findings: 0", 0},
+		{"secret value", "ENV TOKEN=" + secret, ":1:11: high entropy", 1},
+		{"quoted secret", "RUN printf '%s' 'TOKEN=" + secret + "'", "high entropy", 1},
+		{"adjacent secret", "ENV NAME=harmless " + secret, "high entropy", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			name := "Dockerfile.dev"
+			idx := &trackingIndex{entries: []git.Entry{{Path: name}}, data: map[string][]byte{name: []byte(tc.content)}}
+			var out, errOut bytes.Buffer
+			service := Service{Index: idx, Out: &out, Err: &errOut}
+			if code := service.Run(); code != tc.code || !strings.Contains(out.String(), tc.want) || errOut.Len() != 0 {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+			}
+		})
+	}
+}
