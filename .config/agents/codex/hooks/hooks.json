@@ -1,17 +1,17 @@
 {
-	"hooks": {
-		"PreToolUse": [
-			{
-				"matcher": "^Bash$",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "$HOME/dotfiles/devbox/.config/codex/hooks/scripts/guard-tmp-output.sh",
-						"timeout": 5,
-						"statusMessage": "Checking temporary output policy"
-					}
-				]
-			}
-		]
-	}
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/dotfiles/.config/agents/codex/hooks/scripts/guard-tmp-output.sh",
+            "timeout": 5,
+            "statusMessage": "Checking temporary output policy"
+          }
+        ]
+      }
+    ]
+  }
 }
