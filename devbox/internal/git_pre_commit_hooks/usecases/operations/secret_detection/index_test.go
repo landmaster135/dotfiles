@@ -160,6 +160,30 @@ func TestScanSecrets_UserHomePath(t *testing.T) {
 	}
 }
 
+func TestScanJSONExcluding_PathComponents(t *testing.T) {
+	secret := randomValue()
+	known := "sk-" + strings.Repeat("A", 48)
+	for _, prefix := range []string{"$HOME/", "${HOME}/", "~/", "./", "../", "/"} {
+		t.Run(prefix, func(t *testing.T) {
+			ordinary := `{"arbitrary":"` + prefix + `dotfiles/.config/agents/codex/hooks/scripts/guard-tmp-output.sh"}`
+			if got := ScanJSONExcluding(ordinary, nil); len(got) != 0 {
+				t.Fatalf("ordinary path: %#v", got)
+			}
+			for _, value := range []string{secret, known} {
+				for _, input := range []string{
+					`{"arbitrary":"` + prefix + `dir/` + value + `/script"}`,
+					`{"arbitrary":"` + prefix + `dir/script --token ` + value + `"}`,
+				} {
+					got := ScanJSONExcluding(input, nil)
+					if len(got) != 1 || !strings.Contains(got[0].Value, value) || got[0].Column != strings.Index(input, got[0].Value)+1 {
+						t.Fatalf("input %q: %#v", input, got)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestScanSecrets_AbsolutePathComponents(t *testing.T) {
 	secret := randomValue()
 	known := "sk-" + strings.Repeat("A", 48)

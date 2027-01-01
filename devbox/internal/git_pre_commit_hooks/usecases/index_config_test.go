@@ -41,6 +41,27 @@ func TestService_ConfigurationScope(t *testing.T) {
 	}
 }
 
+func TestService_JSONPaths(t *testing.T) {
+	secret := randomValue()
+	for _, tc := range []struct {
+		name, content string
+		code          int
+	}{
+		{"ordinary", `{"anything":"$HOME/dotfiles/.config/agents/codex/hooks/scripts/guard-tmp-output.sh"}`, 0},
+		{"path secret", `{"anything":"./dir/` + secret + `/script"}`, 1},
+		{"argument secret", `{"anything":"${HOME}/bin/script --token ` + secret + `"}`, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := &trackingIndex{entries: []git.Entry{{Path: "hooks.json"}}, data: map[string][]byte{"hooks.json": []byte(tc.content)}}
+			var out, errOut bytes.Buffer
+			service := Service{Index: idx, Out: &out, Err: &errOut}
+			if code := service.Run(); code != tc.code || errOut.Len() != 0 || strings.Contains(out.String(), secret) {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+			}
+		})
+	}
+}
+
 func TestService_EnvPathsAndErrors(t *testing.T) {
 	secret := randomValue()
 	root := "/ho" + "me/"

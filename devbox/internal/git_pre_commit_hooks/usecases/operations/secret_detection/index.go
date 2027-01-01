@@ -1,6 +1,7 @@
 package secret_detection
 
 import (
+	"encoding/json"
 	"math"
 	"regexp"
 	"strings"
@@ -24,6 +25,8 @@ var knownPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`xoxp-` + `[0-9]{12}-[0-9]{12}-[0-9]{12}-[a-zA-Z0-9]{32}`),
 }
 var dottedPattern = regexp.MustCompile(`ya29` + `\.` + `[a-zA-Z0-9_-]+`)
+var jsonStringPattern = regexp.MustCompile(`"(?:\\.|[^"\\])*"`)
+var jsonPathPattern = regexp.MustCompile(`(?:\$HOME|\$\{HOME\}|~|\.\.?)/[^\s"'\\=]*|/[^\s"'\\=]*`)
 
 func entropy(value string) float64 {
 	counts := make(map[byte]int)
@@ -70,9 +73,49 @@ func Scan(content string) []common.Finding {
 }
 
 func ScanExcluding(content string, additional map[int][][2]int) []common.Finding {
+	return scan(content, additional, nil)
+}
+
+// ScanJSONExcluding recognizes paths in JSON string values while preserving source positions.
+func ScanJSONExcluding(content string, additional map[int][][2]int) []common.Finding {
+	return scan(content, additional, jsonPathRanges(content))
+}
+
+func jsonPathRanges(content string) map[int][][2]int {
+	if !json.Valid([]byte(content)) {
+		return nil
+	}
+	result := make(map[int][][2]int)
+	lineStart := 0
+	for lineNo, line := range strings.Split(content, "\n") {
+		for _, token := range jsonStringPattern.FindAllStringIndex(line, -1) {
+			if strings.HasPrefix(strings.TrimLeft(content[lineStart+token[1]:], " \t\r\n"), ":") {
+				continue // Object key.
+			}
+			value := line[token[0]+1 : token[1]-1]
+			for _, span := range jsonPathPattern.FindAllStringIndex(value, -1) {
+				start := token[0] + 1 + span[0]
+				if span[0] > 0 && !strings.ContainsRune(" \t=([{", rune(value[span[0]-1])) {
+					continue
+				}
+				result[lineNo+1] = append(result[lineNo+1], [2]int{start, token[0] + 1 + span[1]})
+			}
+		}
+		lineStart += len(line) + 1
+	}
+	return result
+}
+
+func scan(content string, additional, paths map[int][][2]int) []common.Finding {
 	var findings []common.Finding
 	for lineNo, line := range strings.Split(content, "\n") {
-		ranges := append(excludedRanges(line), additional[lineNo+1]...)
+		var ranges [][2]int
+		for _, r := range excludedRanges(line) {
+			if !overlaps(r[:], paths[lineNo+1]) {
+				ranges = append(ranges, r)
+			}
+		}
+		ranges = append(ranges, additional[lineNo+1]...)
 		filenames := allowedFilenameRanges(line)
 		urls := urlPattern.FindAllStringIndex(line, -1)
 		var known [][2]int
@@ -98,7 +141,7 @@ func ScanExcluding(content string, additional map[int][][2]int) []common.Finding
 					break
 				}
 			}
-			if reason == "" && strings.HasPrefix(value, "/") {
+			if reason == "" && (strings.HasPrefix(value, "/") || overlaps(span, paths[lineNo+1])) {
 				offset := 0
 				for part := range strings.SplitSeq(value[offset:], "/") {
 					findings = append(findings, entropyFindings(part, lineNo+1, span[0]+offset, filenames)...)

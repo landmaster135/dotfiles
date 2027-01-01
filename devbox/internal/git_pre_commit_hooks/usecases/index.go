@@ -129,7 +129,11 @@ func (s *Service) Run() int {
 			}
 			content := yamlAssignmentValues(entry.Path, string(data))
 			content = dockerAssignmentValues(entry.Path, content)
-			secrets = secret_detection.ScanExcluding(content, ranges)
+			if strings.EqualFold(filepath.Ext(entry.Path), ".json") {
+				secrets = secret_detection.ScanJSONExcluding(content, ranges)
+			} else {
+				secrets = secret_detection.ScanExcluding(content, ranges)
+			}
 			paths = home_paths.Scan(string(data))
 		}
 		checked++
