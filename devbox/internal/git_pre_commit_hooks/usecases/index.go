@@ -18,6 +18,7 @@ import (
 type Index interface {
 	Staged() ([]git.Entry, error)
 	Read(git.Entry) ([]byte, error)
+	Size(git.Entry) (int64, error)
 }
 
 type Service struct {
@@ -25,6 +26,8 @@ type Service struct {
 	Out, Err io.Writer
 	Verbose  bool
 }
+
+const imageSizeLimit = 800 * 1024
 
 // Run checks every staged text blob and fails on any finding or read error.
 func (s *Service) Run() int {
@@ -35,16 +38,24 @@ func (s *Service) Run() int {
 	}
 	fmt.Fprintln(s.Out, "🔍 Checking staged files for symbolic links, secrets and forbidden home paths...")
 	checked, skipped, failed, detected := 0, 0, 0, 0
-	secretCount, pathCount, symlinkCount := 0, 0, 0
+	secretCount, pathCount, symlinkCount, imageCount := 0, 0, 0, 0
 	for _, entry := range entries {
 		if entry.Mode == "120000" {
+			data, err := s.Index.Read(entry)
+			if err != nil {
+				failed++
+				fmt.Fprintf(s.Err, "❌ ERROR %q: %v\n", entry.Path, err)
+				continue
+			}
 			checked++
-			detected++
-			symlinkCount++
 			if s.Verbose {
 				fmt.Fprintf(s.Out, "CHECK %q\n", entry.Path)
 			}
-			fmt.Fprintf(s.Out, "❌ %q: symbolic link is not allowed\n", entry.Path)
+			if strings.HasPrefix(string(data), "/") || filepath.IsAbs(string(data)) {
+				detected++
+				symlinkCount++
+				fmt.Fprintf(s.Out, "❌ %q: absolute symbolic link is not allowed\n", entry.Path)
+			}
 			continue
 		}
 		if entry.Mode == "160000" {
@@ -52,7 +63,28 @@ func (s *Service) Run() int {
 			fmt.Fprintf(s.Out, "ℹ️  SKIP %q: submodule\n", entry.Path)
 			continue
 		}
+		ext := strings.ToLower(filepath.Ext(entry.Path))
+		if ext == ".jpg" || ext == ".png" || ext == ".webp" {
+			size, err := s.Index.Size(entry)
+			if err != nil {
+				failed++
+				fmt.Fprintf(s.Err, "❌ ERROR %q: %v\n", entry.Path, err)
+				continue
+			}
+			if size >= imageSizeLimit {
+				detected++
+				imageCount++
+				fmt.Fprintf(s.Out, "❌ %q: image size %d bytes exceeds limit (must be less than %d bytes)\n", entry.Path, size, imageSizeLimit)
+			}
+		}
 		if reason := config_filter.SkipReason(entry.Path); reason != "" {
+			if ext == ".jpg" || ext == ".png" || ext == ".webp" {
+				checked++
+				if s.Verbose {
+					fmt.Fprintf(s.Out, "CHECK %q\n", entry.Path)
+				}
+				continue
+			}
 			skipped++
 			fmt.Fprintf(s.Out, "ℹ️  SKIP %q: %s\n", entry.Path, reason)
 			continue
@@ -97,7 +129,11 @@ func (s *Service) Run() int {
 			}
 			content := yamlAssignmentValues(entry.Path, string(data))
 			content = dockerAssignmentValues(entry.Path, content)
-			secrets = secret_detection.ScanExcluding(content, ranges)
+			if strings.EqualFold(filepath.Ext(entry.Path), ".json") {
+				secrets = secret_detection.ScanJSONExcluding(content, ranges)
+			} else {
+				secrets = secret_detection.ScanExcluding(content, ranges)
+			}
 			paths = home_paths.Scan(string(data))
 		}
 		checked++
@@ -119,7 +155,7 @@ func (s *Service) Run() int {
 	fmt.Fprintf(s.Out, "\n📊 Summary: Checked: %d, skipped: %d, findings: %d, errors: %d\n", checked, skipped, detected, failed)
 	if detected > 0 || failed > 0 {
 		fmt.Fprintln(s.Out, "\n❌ COMMIT BLOCKED: Issues detected!")
-		if secretCount > 0 || pathCount > 0 || symlinkCount > 0 || failed > 0 {
+		if secretCount > 0 || pathCount > 0 || symlinkCount > 0 || imageCount > 0 || failed > 0 {
 			fmt.Fprintln(s.Out, "\n💡 Suggestions:")
 		}
 		if secretCount > 0 {
@@ -129,7 +165,10 @@ func (s *Service) Run() int {
 			fmt.Fprintln(s.Out, "  • Replace forbidden home paths with relative paths, $HOME, or ~.")
 		}
 		if symlinkCount > 0 {
-			fmt.Fprintln(s.Out, "  • Remove symbolic links from the index or replace them with regular files and stage them again.")
+			fmt.Fprintln(s.Out, "  • Replace absolute symbolic links with relative links or regular files and stage them again.")
+		}
+		if imageCount > 0 {
+			fmt.Fprintln(s.Out, "  • Reduce the image size and stage it again.")
 		}
 		if failed > 0 {
 			fmt.Fprintln(s.Out, "  • Resolve the reported read errors and run the check again.")

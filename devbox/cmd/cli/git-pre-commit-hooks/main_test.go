@@ -204,7 +204,7 @@ func TestCLI_LinkAndModule(t *testing.T) {
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	exit, ok := err.(*exec.ExitError)
-	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), "\"image.json\": symbolic link") || !strings.Contains(string(out), "module\": submodule") || !strings.Contains(string(out), "COMMIT BLOCKED") {
+	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), "\"image.json\": absolute symbolic link") || !strings.Contains(string(out), "module\": submodule") || !strings.Contains(string(out), "COMMIT BLOCKED") {
 		t.Fatalf("%v %s", err, out)
 	}
 }
@@ -573,8 +573,8 @@ func TestCLI_ComposeSymlink(t *testing.T) {
 		target, want string
 		code         int
 	}{
-		{"foo: [", "symbolic link", 1},
-		{"/ho" + "me/private", "symbolic link", 1},
+		{"foo: [", "COMMIT ALLOWED", 0},
+		{"/ho" + "me/private", "absolute symbolic link", 1},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			dir := t.TempDir()
@@ -650,7 +650,7 @@ func TestCLI_ConfigRenameAndTypeChange(t *testing.T) {
 	cmd.Dir = dir
 	out, err = cmd.CombinedOutput()
 	exit, ok = err.(*exec.ExitError)
-	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), "\"new.json\": symbolic link") || !strings.Contains(string(out), "COMMIT BLOCKED") {
+	if !ok || exit.ExitCode() != 1 || !strings.Contains(string(out), "\"new.json\": absolute symbolic link") || !strings.Contains(string(out), "COMMIT BLOCKED") {
 		t.Fatalf("%v %s", err, out)
 	}
 }
@@ -688,7 +688,7 @@ func TestCLI_SymlinkIndexTransitions(t *testing.T) {
 	git("config", "user.name", "test")
 	name := "space\tline\n.lock"
 	path := filepath.Join(dir, name)
-	if err := os.Symlink("missing", path); err != nil {
+	if err := os.Symlink("/missing", path); err != nil {
 		t.Fatal(err)
 	}
 	git("add", "--", name)
@@ -698,7 +698,7 @@ func TestCLI_SymlinkIndexTransitions(t *testing.T) {
 	if err := os.WriteFile(path, []byte("safe"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	check(1, strconv.Quote(name)+": symbolic link")
+	check(1, strconv.Quote(name)+": absolute symbolic link")
 	git("commit", "-qm", "link")
 	check(0, "COMMIT ALLOWED")
 	git("add", "--", name)
@@ -707,17 +707,28 @@ func TestCLI_SymlinkIndexTransitions(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("missing", path); err != nil {
+	if err := os.Symlink("/missing", path); err != nil {
 		t.Fatal(err)
 	}
 	check(0, "COMMIT ALLOWED")
 	git("add", "--", name)
-	check(1, strconv.Quote(name)+": symbolic link")
+	check(1, strconv.Quote(name)+": absolute symbolic link")
 	git("commit", "-qm", "link again")
 	git("mv", "--", name, "renamed.png")
-	check(1, "\"renamed.png\": symbolic link")
+	check(1, "\"renamed.png\": absolute symbolic link")
 	git("reset", "--hard", "-q", "HEAD")
 	git("rm", "-q", "--", name)
+	check(0, "COMMIT ALLOWED")
+	if err := os.Symlink("../missing", path); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "--", name)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/missing", path); err != nil {
+		t.Fatal(err)
+	}
 	check(0, "COMMIT ALLOWED")
 }
 

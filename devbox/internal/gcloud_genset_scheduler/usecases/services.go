@@ -3,6 +3,8 @@ package usecases
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 
 	cfg "github.com/landmaster135/devbox/internal/gcloud_genset_scheduler/config"
@@ -400,12 +402,16 @@ func (s *Service) BuildRunJobCommand(params JobControlParams) (string, error) {
 
 // PrintHighlightedCommand は生成したコマンドを整形して標準出力に表示する。
 func (s *Service) PrintHighlightedCommand(command string) {
-	fmt.Println()
-	fmt.Println("==============================")
-	fmt.Println("生成された gcloud コマンド")
-	fmt.Println("==============================")
-	fmt.Println(command)
-	fmt.Println("==============================")
+	printHighlightedCommand(os.Stdout, command)
+}
+
+func printHighlightedCommand(w io.Writer, command string) {
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "==============================")
+	fmt.Fprintln(w, "生成された gcloud コマンド")
+	fmt.Fprintln(w, "==============================")
+	fmt.Fprintln(w, command)
+	fmt.Fprintln(w, "==============================")
 }
 
 // BuildNotificationWrappedCommand は通知付きシェルスクリプトを生成する。
@@ -444,16 +450,20 @@ func (s *Service) BuildNotificationWrappedCommand(params DiscordNotificationPara
 
 // PrintNotificationScript は通知付きシェルスクリプトを整形して出力する。
 func (s *Service) PrintNotificationScript(script string) {
+	printNotificationScript(os.Stdout, script)
+}
+
+func printNotificationScript(w io.Writer, script string) {
 	if strings.TrimSpace(script) == "" {
 		return
 	}
 
-	fmt.Println()
-	fmt.Println("==============================")
-	fmt.Println("通知付きシェルコマンド")
-	fmt.Println("==============================")
-	fmt.Println(script)
-	fmt.Println("==============================")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "==============================")
+	fmt.Fprintln(w, "通知付きシェルコマンド")
+	fmt.Fprintln(w, "==============================")
+	fmt.Fprintln(w, script)
+	fmt.Fprintln(w, "==============================")
 }
 
 func buildJobControlCommand(action string, params JobControlParams) (string, error) {

@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -221,176 +222,102 @@ func TestTemplateData_Struct(t *testing.T) {
 }
 
 func TestProcessDiffDreamer_Normal(t *testing.T) {
-	// テスト用の一時ディレクトリを作成
-	tmpDir := t.TempDir()
-
-	// テスト用ファイルを作成
-	leftFile := filepath.Join(tmpDir, "left.txt")
-	rightFile := filepath.Join(tmpDir, "right.txt")
-	outputFile := filepath.Join(tmpDir, "output.html")
-
-	leftContent := "Hello\nWorld"
-	rightContent := "Hello\nUniverse"
-
-	err := os.WriteFile(leftFile, []byte(leftContent), 0644)
+	files := map[string]string{"left": "Hello\nWorld", "right": "Hello\nUniverse"}
+	read := func(path string) (string, error) {
+		content, ok := files[path]
+		if !ok {
+			return "", os.ErrNotExist
+		}
+		return content, nil
+	}
+	var gotHTML, gotPath string
+	open := func(html, path string) error { gotHTML, gotPath = html, path; return nil }
+	template := `<link rel="stylesheet" href="style.css"><script src="config.js"></script><script src="script.js"></script>`
+	err := processDiffDreamer("left", "right", "output.html", template, "body { color: red; }", "console.log('test');", read, open)
 	if err != nil {
-		t.Fatalf("左側テストファイルの作成に失敗しました: %v", err)
+		t.Fatal(err)
 	}
-
-	err = os.WriteFile(rightFile, []byte(rightContent), 0644)
-	if err != nil {
-		t.Fatalf("右側テストファイルの作成に失敗しました: %v", err)
+	if gotPath != "output.html" {
+		t.Fatalf("unexpected output path: %q", gotPath)
 	}
-
-	// テスト用のHTMLテンプレート
-	indexHTML := `<!DOCTYPE html>
-<html>
-<head>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <script src="config.js"></script>
-    <script src="script.js"></script>
-</body>
-</html>`
-
-	styleCSS := "body { color: red; }"
-	scriptJS := "console.log('test');"
-
-	// ProcessDiffDreamerを実行（ブラウザ起動はスキップするためにモック化が必要だが、ここでは基本的な処理のテストのみ）
-	// 実際のテストではブラウザ起動部分をモック化する必要があります
-	err = ProcessDiffDreamer(leftFile, rightFile, outputFile, indexHTML, styleCSS, scriptJS)
-	if err != nil {
-		t.Fatalf("HTMLファイルの作成に失敗しました: %v", err)
-	}
-
-	// ブラウザ起動でエラーが発生する可能性があるため、ファイル作成までの処理をテスト
-	// HTMLファイルが作成されているかを確認
-	if _, err := os.Stat(outputFile); os.IsNotExist(err) {
-		// ファイルが作成されていない場合、ブラウザ起動以外のエラーかもしれない
-		if err != nil && !strings.Contains(err.Error(), "ブラウザの起動に失敗しました") {
-			t.Fatalf("ProcessDiffDreamer()で予期しないエラーが発生しました: %v", err)
-		}
-	}
-
-	// HTMLファイルの内容を確認
-	if _, err := os.Stat(outputFile); err == nil {
-		htmlContent, err := os.ReadFile(outputFile)
-		if err != nil {
-			t.Fatalf("出力HTMLファイルの読み取りに失敗しました: %v", err)
-		}
-
-		htmlStr := string(htmlContent)
-
-		// CSS が埋め込まれているか確認
-		if !strings.Contains(htmlStr, "body { color: red; }") {
-			t.Error("CSS が正しく埋め込まれていません")
-		}
-
-		// JavaScript が埋め込まれているか確認
-		if !strings.Contains(htmlStr, "console.log('test');") {
-			t.Error("JavaScript が正しく埋め込まれていません")
-		}
-
-		// 設定が埋め込まれているか確認
-		if !strings.Contains(htmlStr, "const CONFIG = {") {
-			t.Error("設定 JavaScript が埋め込まれていません")
-		}
-
-		// テキスト内容が含まれているか確認
-		if !strings.Contains(htmlStr, "Hello\\nWorld") {
-			t.Error("左側テキストが正しく埋め込まれていません")
-		}
-
-		if !strings.Contains(htmlStr, "Hello\\nUniverse") {
-			t.Error("右側テキストが正しく埋め込まれていません")
+	for _, want := range []string{"body { color: red; }", "console.log('test');", "const CONFIG = {", `Hello\nWorld`, `Hello\nUniverse`} {
+		if !strings.Contains(gotHTML, want) {
+			t.Errorf("missing %q in HTML: %s", want, gotHTML)
 		}
 	}
 }
 
-func TestProcessDiffDreamer_LeftFileError(t *testing.T) {
-	tmpDir := t.TempDir()
-	rightFile := filepath.Join(tmpDir, "right.txt")
-	outputFile := filepath.Join(tmpDir, "output.html")
-
-	// 右側ファイルのみ作成
-	err := os.WriteFile(rightFile, []byte("test"), 0644)
-	if err != nil {
-		t.Fatalf("右側テストファイルの作成に失敗しました: %v", err)
-	}
-
-	// 存在しない左側ファイルを指定
-	err = ProcessDiffDreamer("non_existent_left.txt", rightFile, outputFile, "", "", "")
-	if err == nil {
-		t.Error("存在しない左側ファイルの場合はエラーを返すべきです")
-	}
-
-	if !strings.Contains(err.Error(), "左側ファイルの読み取りエラー") {
-		t.Errorf("期待されるエラーメッセージが含まれていません: %v", err)
-	}
-}
-
-func TestProcessDiffDreamer_RightFileError(t *testing.T) {
-	tmpDir := t.TempDir()
-	leftFile := filepath.Join(tmpDir, "left.txt")
-	outputFile := filepath.Join(tmpDir, "output.html")
-
-	// 左側ファイルのみ作成
-	err := os.WriteFile(leftFile, []byte("test"), 0644)
-	if err != nil {
-		t.Fatalf("左側テストファイルの作成に失敗しました: %v", err)
-	}
-
-	// 存在しない右側ファイルを指定
-	err = ProcessDiffDreamer(leftFile, "non_existent_right.txt", outputFile, "", "", "")
-	if err == nil {
-		t.Error("存在しない右側ファイルの場合はエラーを返すべきです")
-	}
-
-	if !strings.Contains(err.Error(), "右側ファイルの読み取りエラー") {
-		t.Errorf("期待されるエラーメッセージが含まれていません: %v", err)
+func TestProcessDiffDreamer_ReadErrors(t *testing.T) {
+	for _, tt := range []struct{ missing, want string }{{"left", "左側ファイルの読み取りエラー"}, {"right", "右側ファイルの読み取りエラー"}} {
+		t.Run(tt.missing, func(t *testing.T) {
+			read := func(path string) (string, error) {
+				if path == tt.missing {
+					return "", os.ErrNotExist
+				}
+				return "text", nil
+			}
+			open := func(string, string) error { t.Error("page opened after read error"); return nil }
+			err := processDiffDreamer("left", "right", "out", "", "", "", read, open)
+			if err == nil || !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }
 
 func TestProcessDiffDreamer_EmptyFiles(t *testing.T) {
-	tmpDir := t.TempDir()
-	outputFile := filepath.Join(tmpDir, "output.html")
-
-	// 空のファイルパスを指定
-	indexHTML := `<!DOCTYPE html>
-<html>
-<head>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <script src="config.js"></script>
-    <script src="script.js"></script>
-</body>
-</html>`
-
-	err := ProcessDiffDreamer("", "", outputFile, indexHTML, "", "")
-
-	// ブラウザ起動でエラーが発生する可能性があるが、ファイル処理自体は成功するはず
-	if err != nil && !strings.Contains(err.Error(), "ブラウザの起動に失敗しました") {
-		t.Errorf("空のファイルパスでの処理で予期しないエラーが発生しました: %v", err)
+	read := func(path string) (string, error) {
+		if path != "" {
+			t.Errorf("unexpected path: %q", path)
+		}
+		return "", nil
 	}
-
-	// HTMLファイルが作成されているかを確認
-	if _, err := os.Stat(outputFile); err == nil {
-		htmlContent, err := os.ReadFile(outputFile)
-		if err != nil {
-			t.Fatalf("出力HTMLファイルの読み取りに失敗しました: %v", err)
+	called := false
+	open := func(html, path string) error {
+		called = true
+		for _, want := range []string{`leftText: ""`, `rightText: ""`} {
+			if !strings.Contains(html, want) {
+				t.Errorf("missing %q in HTML", want)
+			}
 		}
+		return nil
+	}
+	err := processDiffDreamer("", "", "out", `<script src="config.js"></script>`, "", "", read, open)
+	if err != nil || !called {
+		t.Fatalf("page not opened: %v", err)
+	}
+}
 
-		htmlStr := string(htmlContent)
+func TestOpenHTMLPage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "output.html")
+	var url string
+	err := openHTMLPageWithBrowser("<html>test</html>", path, func(got string) error { url = got; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if url != "file://"+path {
+		t.Errorf("unexpected URL: %q", url)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil || string(content) != "<html>test</html>" {
+		t.Fatalf("unexpected HTML: %q, %v", content, err)
+	}
+}
 
-		// 空のテキストが正しく処理されているか確認
-		if !strings.Contains(htmlStr, `leftText: ""`) {
-			t.Error("空の左側テキストが正しく処理されていません")
-		}
+func TestOpenHTMLPage_BrowserError(t *testing.T) {
+	want := errors.New("browser failed")
+	err := openHTMLPageWithBrowser("test", filepath.Join(t.TempDir(), "output.html"), func(string) error { return want })
+	if !errors.Is(err, want) {
+		t.Fatalf("browser error not returned: %v", err)
+	}
+}
 
-		if !strings.Contains(htmlStr, `rightText: ""`) {
-			t.Error("空の右側テキストが正しく処理されていません")
-		}
+func TestProcessDiffDreamer_OpenPageError(t *testing.T) {
+	want := errors.New("open failed")
+	read := func(string) (string, error) { return "", nil }
+	open := func(string, string) error { return want }
+	err := processDiffDreamer("", "", "", "", "", "", read, open)
+	if !errors.Is(err, want) {
+		t.Fatalf("page error not returned: %v", err)
 	}
 }

@@ -29,6 +29,55 @@ func (f fakeIndex) Read(e git.Entry) ([]byte, error) {
 	return data, nil
 }
 
+func (f fakeIndex) Size(e git.Entry) (int64, error) {
+	data, err := f.Read(e)
+	return int64(len(data)), err
+}
+
+func TestService_Run_ImageSize(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		size    int
+		mode    string
+		missing bool
+		code    int
+		want    string
+	}{
+		{"below.jpg", imageSizeLimit - 1, "100644", false, 0, "COMMIT ALLOWED"},
+		{"equal.png", imageSizeLimit, "100644", false, 1, "image size 819200 bytes"},
+		{"above.webp", imageSizeLimit + 1, "100755", false, 1, "image size 819201 bytes"},
+		{"upper.JPG", imageSizeLimit, "100644", false, 1, "image size 819200 bytes"},
+		{"other.jpeg", imageSizeLimit, "100644", false, 0, "COMMIT ALLOWED"},
+		{"missing.png", 0, "100644", true, 1, "errors: 1"},
+		{"module.png", 0, "160000", true, 0, "submodule"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			index := fakeIndex{entries: []git.Entry{{Path: tc.name, Mode: tc.mode}}, contents: map[string][]byte{}}
+			if !tc.missing {
+				index.contents[tc.name] = make([]byte, tc.size)
+			}
+			var out, errOut bytes.Buffer
+			s := Service{Index: index, Out: &out, Err: &errOut}
+			if got := s.Run(); got != tc.code || !strings.Contains(out.String(), tc.want) {
+				t.Fatalf("code=%d stdout=%q stderr=%q", got, out.String(), errOut.String())
+			}
+			if tc.missing && tc.mode != "160000" && !strings.Contains(errOut.String(), "read failed") {
+				t.Fatal(errOut.String())
+			}
+		})
+	}
+}
+
+func TestService_Run_ImageNamedDockerfile(t *testing.T) {
+	secret := randomValue()
+	index := fakeIndex{entries: []git.Entry{{Path: "Dockerfile.png", Mode: "100644"}}, contents: map[string][]byte{"Dockerfile.png": []byte("ENV KEY=" + secret)}}
+	var out, errOut bytes.Buffer
+	s := Service{Index: index, Out: &out, Err: &errOut}
+	if got := s.Run(); got != 1 || !strings.Contains(out.String(), "high entropy") || errOut.Len() != 0 {
+		t.Fatalf("code=%d stdout=%q stderr=%q", got, out.String(), errOut.String())
+	}
+}
+
 func TestService_Run_Normal(t *testing.T) {
 	secret := randomValue()
 	root := "/ho" + "me/"
@@ -56,10 +105,19 @@ func TestService_Run_IndexFailure(t *testing.T) {
 }
 
 func TestService_Run_Symlink(t *testing.T) {
-	idx := fakeIndex{entries: []git.Entry{{Path: "image.json", Mode: "120000"}, {Path: "package-lock.json", Mode: "120000"}, {Path: "photo.png", Mode: "120000"}, {Path: "config.json"}}, contents: map[string][]byte{"config.json": []byte(randomValue())}}
+	idx := fakeIndex{entries: []git.Entry{{Path: "image.json", Mode: "120000"}, {Path: "package-lock.json", Mode: "120000"}, {Path: "photo.png", Mode: "120000"}, {Path: "config.json"}}, contents: map[string][]byte{"config.json": []byte(randomValue()), "image.json": []byte("/absolute"), "package-lock.json": []byte("/absolute"), "photo.png": []byte("/absolute")}}
 	var out, errOut bytes.Buffer
 	service := Service{Index: idx, Out: &out, Err: &errOut}
-	if service.Run() != 1 || !strings.Contains(out.String(), "Checked: 4, skipped: 0, findings: 4, errors: 0") || !strings.Contains(out.String(), "\"package-lock.json\": symbolic link") || !strings.Contains(out.String(), "Remove symbolic links") || !strings.Contains(out.String(), "Remove secrets") || errOut.Len() != 0 {
+	if service.Run() != 1 || !strings.Contains(out.String(), "Checked: 4, skipped: 0, findings: 4, errors: 0") || !strings.Contains(out.String(), "\"package-lock.json\": absolute symbolic link") || !strings.Contains(out.String(), "Replace absolute symbolic links") || !strings.Contains(out.String(), "Remove secrets") || errOut.Len() != 0 {
+		t.Fatal(out.String(), errOut.String())
+	}
+}
+
+func TestService_Run_SymlinkReadError(t *testing.T) {
+	idx := fakeIndex{entries: []git.Entry{{Path: "link", Mode: "120000"}}}
+	var out, errOut bytes.Buffer
+	service := Service{Index: idx, Out: &out, Err: &errOut}
+	if service.Run() != 1 || !strings.Contains(out.String(), "errors: 1") || !strings.Contains(errOut.String(), "read failed") {
 		t.Fatal(out.String(), errOut.String())
 	}
 }

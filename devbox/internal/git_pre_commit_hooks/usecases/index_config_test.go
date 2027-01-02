@@ -15,6 +15,10 @@ type trackingIndex struct {
 }
 
 func (i *trackingIndex) Staged() ([]git.Entry, error) { return i.entries, nil }
+func (i *trackingIndex) Size(e git.Entry) (int64, error) {
+	data, err := i.Read(e)
+	return int64(len(data)), err
+}
 func (i *trackingIndex) Read(e git.Entry) ([]byte, error) {
 	i.reads = append(i.reads, e.Path)
 	return i.data[e.Path], nil
@@ -34,6 +38,27 @@ func TestService_ConfigurationScope(t *testing.T) {
 	service := Service{Index: index, Out: &out, Err: &errOut}
 	if service.Run() != 1 || len(index.reads) != 1 || index.reads[0] != "settings.json" || !strings.Contains(out.String(), "Checked: 1, skipped: 7, findings: 2, errors: 0") || !strings.Contains(out.String(), home) || strings.Contains(out.String(), secret) {
 		t.Fatalf("reads=%#v stdout=%q stderr=%q", index.reads, out.String(), errOut.String())
+	}
+}
+
+func TestService_JSONPaths(t *testing.T) {
+	secret := randomValue()
+	for _, tc := range []struct {
+		name, content string
+		code          int
+	}{
+		{"ordinary", `{"anything":"$HOME/dotfiles/.config/agents/codex/hooks/scripts/guard-tmp-output.sh"}`, 0},
+		{"path secret", `{"anything":"./dir/` + secret + `/script"}`, 1},
+		{"argument secret", `{"anything":"${HOME}/bin/script --token ` + secret + `"}`, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := &trackingIndex{entries: []git.Entry{{Path: "hooks.json"}}, data: map[string][]byte{"hooks.json": []byte(tc.content)}}
+			var out, errOut bytes.Buffer
+			service := Service{Index: idx, Out: &out, Err: &errOut}
+			if code := service.Run(); code != tc.code || errOut.Len() != 0 || strings.Contains(out.String(), secret) {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+			}
+		})
 	}
 }
 
@@ -94,8 +119,9 @@ func TestService_ComposeSymlink(t *testing.T) {
 		code   int
 		want   string
 	}{
-		{"foo: [", 1, "symbolic link"},
-		{root + "private", 1, "symbolic link"},
+		{"foo: [", 0, "COMMIT ALLOWED"},
+		{"../missing", 0, "COMMIT ALLOWED"},
+		{root + "private", 1, "absolute symbolic link"},
 	} {
 		t.Run(tc.target, func(t *testing.T) {
 			idx := &trackingIndex{entries: []git.Entry{{Path: "compose.yaml", Mode: "120000"}}, data: map[string][]byte{"compose.yaml": []byte(tc.target)}}
